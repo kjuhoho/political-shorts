@@ -76,9 +76,9 @@ class UsageGuards(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             w = self.writer(folder)
             w.model = 'openai/gpt-oss-120b'
-            w.calls, w.tokens = 12, 50000
+            w.calls, w.tokens = 12, Writer.MAX_TOKENS - 5000
             with self.assertRaises(RuntimeError):
-                w.ask('가' * 4166, 2000)                           # 50,000 + 6,678 > 55,000
+                w.ask('가' * 4166, 2000)                           # ceiling - 5,000 + 6,678 > ceiling
             w.client.chat.completions.create.assert_not_called()
             w.calls, w.tokens = Writer.MAX_CALLS, 0                  # the call cap is independent of tokens
             with self.assertRaises(RuntimeError):
@@ -93,10 +93,16 @@ class UsageGuards(unittest.TestCase):
         w.model = 'llama-3.3-70b-versatile'
         self.assertEqual(w.estimate('가' * 4166, 2000), 4166 * 3 // 2 + 512 + 2000)   # weaker Korean tokenizer: bytes/2
 
+    def test_ceiling_leaves_room_for_one_review_retry_and_one_framing_repair(self):
+        # 2026-12-01 (run 46566162651): after 12 calls and one review retry the run had used 51,323 tokens. The framing
+        # repair (~6k), its re-review (~6k) and the title call and review (~4k) still had to follow.
+        self.assertGreaterEqual(Writer.MAX_TOKENS, 51323 + 6000 + 6000 + 4000)
+        self.assertGreaterEqual(Writer.MAX_CALLS, 12 + 2 + 2)
+
     def test_budget_stops_before_provider_call(self):
         with tempfile.TemporaryDirectory() as folder:
             w = self.writer(folder)
-            w.tokens = 54000
+            w.tokens = Writer.MAX_TOKENS - 1000
             with self.assertRaises(RuntimeError):
                 w.ask('prompt')
             w.client.chat.completions.create.assert_not_called()

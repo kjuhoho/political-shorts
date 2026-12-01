@@ -89,7 +89,8 @@ def generate(writer, stories, out, existing=None):
         # An issue section is never told the briefing date: given it, the model wrote it as the event date.
         today = '' if issue else f'기준일 {date}, '
         if index == 0:
-            section_rule = f"훅이면 '{date}'를 반드시 포함하고 가장 중요한 이슈로 시작."
+            section_rule = (f"훅이면 '{date}'를 반드시 포함하되 사건일이 아니라 브리핑 기준일로 쓴다. "
+                            "가장 중요한 이슈를 묻는 물음 한 문장으로 시작.")
         elif issue:
             section_rule = ("핵심 구간이면 첫 문장을 쇼츠로 추출해도 이해되도록 작성.\n"
                             f"자료에서 확인되는 날짜: {describe_dates(source)}. 'N월 N일'은 이 목록의 날짜만 쓰고 사건일과 보도일을 "

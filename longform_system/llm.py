@@ -9,8 +9,12 @@ from groq import Groq, RateLimitError, APIConnectionError
 
 class Writer:
     # Per-run ceiling (calls and Groq tokens). Actual usage is read back from every response.
-    MAX_CALLS = 18
-    MAX_TOKENS = 55000
+    # 2026-12-01: a run that did everything right but one review retry reached 51.3k tokens after 12 calls, and the
+    # framing repair that followed (~6k, then a ~6k re-review, then the title) was refused at 55k. A clean run costs
+    # ~50k, so the old ceiling left room for no repair at all. 75k covers one retry plus one framing repair; it stays
+    # well under the 200k/day gpt-oss-120b free allowance documented for Groq (unverified: see AGENTS.md).
+    MAX_CALLS = 22
+    MAX_TOKENS = 75000
 
     def __init__(self, state_dir=None):
         self.client = Groq(api_key=os.environ['LONGFORM_GROQ_API_KEY'], max_retries=0, timeout=90)

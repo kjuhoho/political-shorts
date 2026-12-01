@@ -92,6 +92,13 @@ class IssueDateTests(unittest.TestCase):
         self.assertIn('2026년 11월 28일', by_label['훅'])
         self.assertIn('2026년 11월 28일', by_label['맥락'])
 
+    def test_the_hook_opens_with_a_question_and_dates_the_briefing_not_the_event(self):
+        _, calls, _, _ = self.run_generate(lambda prompt, n: self.words(prompt))
+        hook = next(prompt for prompt in calls if "지금은 '훅' 본문만" in prompt)
+        self.assertIn('물음 한 문장', hook)
+        self.assertIn('브리핑 기준일', hook)
+        self.assertIn('2026년 11월 28일', hook)
+
     def test_the_briefing_date_written_as_an_event_date_is_dropped_without_another_call(self):
         script, calls, files, dates = self.run_generate(
             lambda prompt, n: ('2026년 11월 28일, ' if n <= 3 else '') + self.words(prompt))
