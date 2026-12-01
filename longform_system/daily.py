@@ -7,7 +7,8 @@ from dataclasses import replace
 from pathlib import Path
 from .research import ROOT, now, collect, select, evidence
 from .llm import Writer
-from .guards import validate, validate_claims, review, accepted
+from .guards import (validate, validate_claims, review, accepted, unsupported_dates, scrub_dates,
+                     describe_dates)
 from .renderer import render
 from .title_system import build_title_package
 from .ledger import digest_file
@@ -27,12 +28,33 @@ def save(path, value):
 def generate(writer, stories, out, existing=None):
     drafts, reports = ['']*7, []
     date = now().strftime('%Y년 %m월 %d일')
-    preflight_repairs = []
+    preflight_repairs, dates_dropped = [], []
+    def scrubbed(text, source, index):
+        """Issue sections may only carry dates the article supports; the briefing date is not an event date.
+
+        Every 핵심 section of the four failed days (11/28-12/01) opened with the briefing date, one day after
+        the events, and the reviewer caught it once. A wrong date is dropped (never replaced by a guess) and
+        recorded in <script>.dates.json.
+        """
+        cleaned, dropped = scrub_dates(text, source)
+        if dropped:
+            dates_dropped.append(dict(section=SECTIONS[index][1], dropped=dropped, supported=describe_dates(source)))
+            save(out.with_suffix('.dates.json'), dates_dropped)
+        return cleaned
+    def claims(text, source, index):
+        validate_claims(text, source)
+        if 2 <= index <= 4:
+            left = unsupported_dates(text, source)
+            if left:
+                raise RuntimeError(f"Unsupported date: {', '.join(left)} (원문으로 확인되는 날짜: "
+                                   f"{describe_dates(source)}. 브리핑 기준일은 사건일이 아니다)")
     def checked(text, index):
         selected = [stories[index-2]] if 2 <= index <= 4 else stories
         source = '\n'.join(evidence(s, budget=1600 if len(selected)>1 else 4000) for s in selected)
+        if 2 <= index <= 4:
+            text = scrubbed(text, source, index)
         try:
-            validate_claims(text, source)
+            claims(text, source, index)
             return text
         except RuntimeError as exc:
             if len(preflight_repairs) >= 1:
@@ -44,7 +66,9 @@ def generate(writer, stories, out, existing=None):
 원문으로 확인할 수 있는 내용만으로 해당 오류를 수정하라. 연도를 임의로 올해로 치환하지 마라.
 사건일을 확인할 수 없으면 날짜 단정을 제거하라. 주장·반론·분량과 완결된 존댓말은 유지.
 내레이션만 반환. 원문:\n{source}\n대본:\n{text}''', 3200)
-            validate_claims(revised, source)
+            if 2 <= index <= 4:
+                revised = scrubbed(revised, source, index)
+            claims(revised, source, index)
             entry['revised'] = revised
             save(out.with_suffix('.preflight.json'), preflight_repairs)
             return revised
@@ -61,7 +85,19 @@ def generate(writer, stories, out, existing=None):
         source = evidence(stories[index-2]) if 2 <= index <= 4 else '\n'.join(
             f"{s['headline']}\n원문 근거: {evidence(s,budget=1200)}\n참고 대본(독립 근거 아님): {drafts[j+2]}"
             for j,s in enumerate(stories))
-        prompt = f'''오늘의엔터 정치 브리핑. 기준일 {date}, 한국시간. 자료에 나온 사건 발생일과
+        issue = 2 <= index <= 4
+        # An issue section is never told the briefing date: given it, the model wrote it as the event date.
+        today = '' if issue else f'기준일 {date}, '
+        if index == 0:
+            section_rule = f"훅이면 '{date}'를 반드시 포함하고 가장 중요한 이슈로 시작."
+        elif issue:
+            section_rule = ("핵심 구간이면 첫 문장을 쇼츠로 추출해도 이해되도록 작성.\n"
+                            f"자료에서 확인되는 날짜: {describe_dates(source)}. 'N월 N일'은 이 목록의 날짜만 쓰고 사건일과 보도일을 "
+                            "구분하라. 브리핑 제작일은 사건일이 아니므로 쓰지 마라. 목록에 없거나 불확실하면 날짜 대신 "
+                            "'이날', '앞서'로 쓰고, 문장을 날짜로 시작하지 마라.")
+        else:
+            section_rule = ''
+        prompt = f'''오늘의엔터 정치 브리핑. {today}한국시간. 자료에 나온 사건 발생일과
 기사 발행일을 구분하고, 이전 날짜의 일을 오늘 발생한 것처럼 말하지 마라.
 본문에 '오늘(22일)'이라고 있으면 사건일은 22일이다. RSS 발행일 23일로 대체 금지.
 발생일이 불명확하면 '해당 보도에 따르면'이라고 표현하고 날짜를 추측하지 마라.
@@ -80,8 +116,7 @@ def generate(writer, stories, out, existing=None):
 미래 결과를 단정하지 말 것. 분량을 위해 반복하거나 사실을 보태지 말 것.
 원문에 '최초'라고 확인되지 않으면 최초/처음이라고 확대 해석하지 마라.
 정책의 세 가지 방향 등 항목을 요약할 때 원문의 항목과 정확히 대응시켜라.
-훅이면 '{date}'를 반드시 포함하고 가장 중요한 이슈로 시작.
-핵심 구간이면 첫 문장을 쇼츠로 추출해도 이해되도록 작성.
+{section_rule}
 요약 구간이면 세 이슈를 하나씩 빠짐없이 요약하고 '내일은 후속 발표가 나왔는지 확인하겠습니다'처럼
 확인 계획을 예고하되, 확정되지 않은 사건을 내일 발생한다고 약속하지 마라.
 자료:\n{source}'''
@@ -132,14 +167,15 @@ def generate(writer, stories, out, existing=None):
         report = review(writer, drafts[i+2], evidence(story),source_bundle=story)
         save(out.with_suffix(f'.issue-{i+1}-initial.json'), report)
         if not accepted(report):
-            drafts[i+2] = writer.ask(f'''기준일 {date}. 원문과 대조한 편집 검수에서 아래 오류가 발견됐다.
+            drafts[i+2] = scrubbed(writer.ask(f'''기준일 {date}. 원문과 대조한 편집 검수에서 아래 오류가 발견됐다.
 {json.dumps(report,ensure_ascii=False)}
 지적을 전부 수정하라. 원문에 없는 확정적 인과관계·전망·반론을 없애고, 불확실한 사실은
 누구의 추정인지 귀속해라. 기관명은 원문 그대로 쓰고 유엔사와 유엔 사무국을 혼동하지 마라.
 기사 발행일과 사건 발생일을 구분. 예정인 연설을 이미 완료했다고 쓰지 마라.
+자료에서 확인되는 날짜: {describe_dates(evidence(story))}. 'N월 N일'은 이 목록의 날짜만 쓰고 브리핑 기준일을 사건일로 쓰지 마라.
 약 {len(drafts[i+2].split())}어절의 내레이션 본문만 반환.
 {direction(i+2)}
-원문:\n{evidence(story)}\n대본:\n{drafts[i+2]}''', 3200)
+원문:\n{evidence(story)}\n대본:\n{drafts[i+2]}''', 3200), evidence(story), i+2)
             out.write_text(assemble(), encoding='utf-8')
             report = review(writer, drafts[i+2], evidence(story),source_bundle=story)
         reports.append(report)

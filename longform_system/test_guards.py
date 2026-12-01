@@ -2,7 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
-from longform_system.guards import accepted, grounded, ground_quote, review, publication_reviews_ok
+from longform_system.guards import (accepted, grounded, ground_quote, review, publication_reviews_ok,
+                                    source_dates, unsupported_dates, scrub_dates, describe_dates)
 from longform_system.ledger import Ledger
 from longform_system.renderer import clean_script
 from longform_system.research import blocked
@@ -57,6 +58,52 @@ class QuoteGrounding(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             review(writer, SCRIPT, SOURCE)
         self.assertEqual(writer.json.call_count, 2)
+
+
+ARTICLE = ('출처 연합 | 국내 보도 | 발행 2026-11-27T19:13:08+09:00 | https://example.org/1\n제목\n'
+           '윤리심판원은 27일 중징계를 의결했다. 재심은 60일 이내에 신청해야 한다.')
+
+
+class BriefingDateIsNotAnEventDate(unittest.TestCase):
+    """2026-11-28..12-01: every 핵심 section opened with the briefing date, a day after the events it described."""
+
+    def test_a_bare_day_belongs_to_the_month_of_the_article(self):
+        self.assertEqual(source_dates(ARTICLE), {(11, 27)})              # "60일" is a duration, not a day
+        self.assertEqual(source_dates('발행 2026-12-01T00:00:09+09:00\n회의는 30일 열렸다.'), {(11, 30)})
+        self.assertEqual(source_dates('발행 2026-11-27T10:00:00+09:00\n12월 3일에 열린다.'), {(12, 3)})
+
+    def test_the_publication_day_counts_only_when_the_article_names_no_day(self):
+        self.assertEqual(source_dates('발행 2026-11-27T19:13:08+09:00\n김 대표는 이날 말했다.'), {(11, 27)})
+        self.assertEqual(source_dates('발행 2026-11-27T19:13:08+09:00\n김 대표는 이날 말했다. 3일 뒤 총회가 열린다.'), {(11, 3)})
+        self.assertEqual(source_dates('발행 2026-11-27T19:13:08+09:00\n김 대표가 말했다.'), set())
+        # an article that dates its event does not also stand for its publication day
+        self.assertEqual(source_dates('발행 2026-11-27T19:13:08+09:00\n11월 20일 이날 말했다.'), {(11, 20)})
+
+    def test_the_briefing_date_is_flagged_and_the_event_date_is_not(self):
+        self.assertEqual(unsupported_dates('2026년 11월 28일, 윤리심판원이 의결했습니다.', ARTICLE), ['2026년 11월 28일'])
+        self.assertEqual(unsupported_dates('2026년 11월 27일, 윤리심판원이 의결했습니다.', ARTICLE), [])
+        self.assertEqual(unsupported_dates('재심은 60일 이내에 신청합니다.', ARTICLE), [])         # durations are not dates
+        self.assertEqual(unsupported_dates('2026년\u202f11월\u202f28일, 의결했습니다.', ARTICLE), ['2026년\u202f11월\u202f28일'])
+
+    def test_a_wrong_date_is_dropped_where_that_leaves_a_sentence(self):
+        body, dropped = scrub_dates('2026년 11월 28일, 윤리심판원이 의결했습니다. 11월 27일에 재심을 요구했습니다.', ARTICLE)
+        self.assertEqual(body, '윤리심판원이 의결했습니다. 11월 27일에 재심을 요구했습니다.')
+        self.assertEqual(dropped, ['2026년 11월 28일,'])
+        body, dropped = scrub_dates('윤리심판원이 11월 28일에 의결했습니다.', ARTICLE)
+        self.assertEqual((body, dropped), ('윤리심판원이 의결했습니다.', ['11월 28일에']))
+        body, dropped = scrub_dates('회의는 2026년\u202f12월\u202f01일 고양시에서 열렸습니다.', ARTICLE)
+        self.assertEqual((body, dropped), ('회의는 고양시에서 열렸습니다.', ['2026년\u202f12월\u202f01일']))
+
+    def test_a_date_that_cannot_be_dropped_cleanly_is_left_for_the_caller(self):
+        text = '11월 28일까지 신청해야 합니다. 11월 28일은 일요일입니다.'
+        self.assertEqual(scrub_dates(text, ARTICLE), (text, []))                  # never a mangled sentence
+        self.assertEqual(len(unsupported_dates(text, ARTICLE)), 2)               # ...and still reported
+
+    def test_nothing_is_changed_when_every_date_is_supported(self):
+        text = '2026년 11월 27일, 윤리심판원이 의결했습니다.'
+        self.assertEqual(scrub_dates(text, ARTICLE), (text, []))
+        self.assertEqual(describe_dates(ARTICLE), '11월 27일')
+        self.assertEqual(describe_dates('발행 2026-11-27\n날짜 없음'), '없음')
 
 
 class PublicationGuards(unittest.TestCase):

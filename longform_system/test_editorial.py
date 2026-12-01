@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
-from .editorial import audit, GENERATION_ORDER
+from .editorial import audit, GENERATION_ORDER, sentences, labeled
 from .guards import accepted,review
 from .daily import generate,SECTIONS
 from .test_visuals import stories
@@ -72,3 +72,96 @@ class EditorialTests(unittest.TestCase):
         self.assertEqual(row['kind'],'explanation')
         self.assertEqual(row['explanation'],line)
         self.assertEqual(row['visual_priority'],'foreground')
+
+
+def numbered(question=1, explanation=2, payoff=3, source_quote='', **flags):
+    """What the reviewer returns now: sentence numbers instead of quotes it has to copy."""
+    value = passing()
+    value['editorial'] = dict(question_sentence=question, explanation_sentence=explanation, payoff_sentence=payoff,
+                              source_quote=source_quote, question_answered=True, adds_understanding=True,
+                              non_repetitive=True, reason='조건과 답을 설명함')
+    value['editorial'].update(flags)
+    return value
+
+
+class SentenceSelection(unittest.TestCase):
+    """2026-11-28..12-01: the reviewer returned empty quotes ("원문에 물음이 없다") for scripts that did explain."""
+
+    def test_reader_and_audit_share_one_numbering(self):
+        text = '[훅]\n첫째입니다. 둘째입니까? 셋째입니다!\n\n[맥락]\n넷째입니다.'
+        self.assertEqual(sentences(text), ['첫째입니다.', '둘째입니까?', '셋째입니다!', '넷째입니다.'])
+        self.assertEqual(labeled(text), '[훅]\n[S1] 첫째입니다. [S2] 둘째입니까? [S3] 셋째입니다!\n[맥락]\n[S4] 넷째입니다.')
+        self.assertEqual(sentences('이 비율은 3.5%입니다. 다음입니다.'), ['이 비율은 3.5%입니다.', '다음입니다.'])
+
+    def test_chosen_numbers_become_the_exact_sentences(self):
+        report = numbered()
+        self.assertEqual(audit(report, TEXT, SOURCE), [])
+        item = report['editorial']
+        self.assertEqual((item['question_quote'], item['explanation_quote'], item['payoff_quote']),
+                         ('왜 조건이 다른가요?', '쉽게 말하면 적용 범위가 다릅니다.', '그래서 대상부터 확인해야 합니다.'))
+        self.assertTrue(accepted(report))
+
+    def test_numbers_outside_the_script_are_errors(self):
+        for bad in (4, -1, '2', 2.0, True, None):
+            self.assertTrue(audit(numbered(explanation=bad), TEXT, SOURCE), bad)
+
+    def test_zero_means_the_element_is_missing_and_holds_the_script(self):
+        report = numbered(payoff=0)
+        self.assertEqual(audit(report, TEXT, SOURCE), [])          # an honest answer, not a parser failure
+        self.assertFalse(accepted(report))
+        report = numbered(question=2, explanation=2)               # one sentence cannot be both question and explanation
+        self.assertEqual(audit(report, TEXT, SOURCE), [])
+        self.assertFalse(accepted(report))
+        report = numbered(non_repetitive=False)
+        audit(report, TEXT, SOURCE)
+        self.assertFalse(accepted(report))
+
+    def test_source_support_is_found_when_the_reviewer_gives_none_or_a_non_literal_one(self):
+        for given in ('', '원문에 없는 문장을 지어낸 인용입니다'):
+            report = numbered(source_quote=given)
+            self.assertEqual(audit(report, TEXT, SOURCE), [])
+            self.assertIn(report['editorial']['source_quote'], SOURCE)
+            self.assertTrue(report['editorial']['source_quote_found_by_audit'])
+            self.assertTrue(accepted(report))
+        literal = numbered(source_quote='대상 여부를 확인해야 한다')
+        self.assertEqual(audit(literal, TEXT, SOURCE), [])
+        self.assertEqual(literal['editorial']['source_quote'], '대상 여부를 확인해야 한다')
+        self.assertNotIn('source_quote_found_by_audit', literal['editorial'])
+
+    def test_an_explanation_that_shares_nothing_with_the_article_is_held(self):
+        text = '왜 조건이 다른가요? 쉽게 말하면 고양이가 담장 위를 걷습니다. 그래서 우산을 챙겨야 합니다.'
+        report = numbered()
+        self.assertEqual(audit(report, text, SOURCE), [])
+        self.assertEqual(report['editorial']['source_quote'], '')
+        self.assertFalse(accepted(report))
+
+    def test_review_shows_numbered_sentences_and_one_call_is_enough(self):
+        writer = Mock()
+        writer.json.return_value = numbered()
+        result = review(writer, TEXT, SOURCE)
+        self.assertEqual(writer.json.call_count, 1)
+        self.assertTrue(accepted(result))
+        prompt = writer.json.call_args.args[0]
+        self.assertIn('[S1] 왜 조건이 다른가요? [S2] 쉽게 말하면 적용 범위가 다릅니다. [S3] 그래서 대상부터 확인해야 합니다.', prompt)
+        self.assertIn('원문(검증 자료):', prompt)
+        self.assertIn('대본(검수 대상):', prompt)
+        self.assertIn('question_sentence', prompt)
+
+    def test_labels_copied_into_a_finding_are_not_part_of_the_quote(self):
+        report = numbered()
+        report.update(score=70, facts_ok=False, issues=['x'], findings=[dict(
+            script_quote='[S2] 쉽게 말하면 적용 범위가 다릅니다.', source_quote='적용 범위가 다르므로', reason='차이')])
+        writer = Mock()
+        writer.json.return_value = report
+        result = review(writer, TEXT, SOURCE)
+        self.assertEqual(writer.json.call_count, 1)
+        self.assertEqual(result['findings'][0]['script_quote'], '쉽게 말하면 적용 범위가 다릅니다.')
+        self.assertFalse(accepted(result))
+
+    def test_the_title_review_does_not_get_sentence_labels(self):
+        writer = Mock()
+        value = passing()
+        value.pop('editorial')
+        writer.json.return_value = value
+        review(writer, '제목입니다.', SOURCE, kind='title')
+        self.assertNotIn('[S1]', writer.json.call_args.args[0])

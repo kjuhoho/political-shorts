@@ -69,7 +69,11 @@ def trim_quotes(report, text, sources):
     """Replace near-literal quotes in the reviewer's report by their literal stretch (see ground_quote)."""
     if not isinstance(report, dict):
         return report
+    from .editorial import unlabeled
     trimmed = []
+    for entry in (report.get('findings') if isinstance(report.get('findings'), list) else []):
+        if isinstance(entry, dict) and isinstance(entry.get('script_quote'), str):
+            entry['script_quote'] = unlabeled(entry['script_quote'])
     items = [(f'findings[{i}]', item, (('script_quote', text), ('source_quote', sources)))
              for i, item in enumerate(report.get('findings') if isinstance(report.get('findings'), list) else [])
              if isinstance(item, dict)]
@@ -138,14 +142,17 @@ def publication_reviews_ok(meta):
 
 
 def review(writer, text, sources, kind='script', source_bundle=None):
-    from .editorial import review_contract, audit
+    from .editorial import review_contract, audit, labeled
+    shown = text if kind == 'title' else labeled(text)
     prompt = (f'기준일: {now():%Y년 %m월 %d일} (한국시간)\n{RUBRIC}\n'
               + ('제목 검수다. 명사형 제목과 브리핑 브랜드 문구를 허용한다. 원문 제목을 그대로 복사할 필요는 없다. '
                  '본문용 배경 설명·완결 문장·후속 전망 기준은 적용하지 않는다. 원문 대비 의미 왜곡, 과장, '
                  '명칭 잘림, 혐오, 근거 없는 단정만 평가하라.\n' if kind == 'title' else '') +
               '인용은 차이를 입증하는 짧은 연속 구절(가급적 15~60자)만 복사하라. '
               '문장 전체를 의역하거나 여러 곳을 이어 붙이지 마라.\n'
-              f'검증 자료:\n{sources}\n검수 대상:\n{text}')
+              + ('' if kind == 'title' else '검수 대상 대본은 문장마다 [S번호]가 붙어 있다. 인용할 때 [S번호]는 복사하지 마라.\n')
+              + f'원문(검증 자료):\n{sources}\n'
+              + ('검수 대상:\n' if kind == 'title' else '대본(검수 대상):\n') + shown)
     if kind != 'title':
         prompt += review_contract(kind)
     if source_bundle and any(s.get('language')=='en' for s in source_bundle['sources']):
@@ -182,6 +189,64 @@ def review(writer, text, sources, kind='script', source_bundle=None):
                    + '\n관련 인용은 위 대본과 자료에서 그대로 복사하세요. 의역·말줄임표·기억에 의한 인용 금지. '
                    '실제 오류가 없으면 통과 여부를 정직하게 재평가하되 점수를 억지로 높이지 마세요.')
     raise RuntimeError('Reviewer did not ground its findings; refusing unsupported repair or publication')
+
+
+DATE = re.compile(r'(?:(?<!\d)(20\d{2})\s*년\s*)?(?<!\d)(\d{1,2})\s*월\s*(\d{1,2})\s*일')
+# A date that can be dropped from a sentence without breaking the grammar around it: "2026년 11월 28일," / "11월 28일에".
+DROPPABLE = re.compile(r'(?:(?<!\d)20\d{2}\s*년\s*)?(?<!\d)(\d{1,2})\s*월\s*(\d{1,2})\s*일(?:\s*,|에는|에)?(?=\s|$)\s*')
+
+
+def source_dates(source_text):
+    """(month, day) pairs the source itself supports as event dates.
+
+    Explicit "11월 27일" mentions; bare "27일" mentions placed in the month of the latest article (the previous
+    month when the day is later than the article's day); only when the article names no day at all, its own
+    publication day (an article that says "이날" without a date happened on its publication day).
+    The briefing date is NOT a source date: the briefing is made after the articles (2026-11-28..12-01: every
+    핵심 section carried the briefing date as the event date, one day after the events).
+    """
+    explicit = r'(?<!\d)(\d{1,2})\s*월\s*(\d{1,2})\s*일'
+    found = {(int(m), int(d)) for m, d in re.findall(explicit, source_text)}
+    published = [tuple(int(v) for v in item) for item in re.findall(r'발행 (\d{4})-(\d{2})-(\d{2})', source_text)]
+    latest = max(published) if published else None
+    # a day written with its month ("12월 3일") is not also a bare day of the article's month
+    bare = re.sub(explicit, ' ', source_text)
+    days = {int(d) for d in re.findall(r'(?<!\d)(\d{1,2})일', bare) if 1 <= int(d) <= 31}
+    if latest:
+        year, month, day = latest
+        for d in days:
+            found.add((month, d) if d <= day else ((month - 1) or 12, d))
+    if not found and not days and latest and any(w in source_text for w in ('오늘', '이날', '금일')):
+        found |= {(m, d) for _, m, d in published}
+    return found
+
+
+def unsupported_dates(body, source_text):
+    """'M월 D일' dates in the body that the source does not support, as text, in reading order."""
+    allowed = source_dates(source_text)
+    return [m.group(0).strip() for m in DATE.finditer(body) if (int(m.group(2)), int(m.group(3))) not in allowed]
+
+
+def scrub_dates(body, source_text):
+    """Drop unsupported dates that sit where dropping them leaves a grammatical sentence; return (body, dropped).
+
+    Dropping loses information but never states a wrong date. A date the pattern cannot drop safely is left in
+    place for the caller to report.
+    """
+    allowed, dropped = source_dates(source_text), []
+
+    def drop(match):
+        if (int(match.group(1)), int(match.group(2))) in allowed:
+            return match.group(0)
+        dropped.append(match.group(0).strip())
+        return ''
+    cleaned = DROPPABLE.sub(drop, body)
+    return (re.sub(r'[ \t]{2,}', ' ', cleaned).strip() if dropped else body), dropped
+
+
+def describe_dates(source_text):
+    """The supported dates as text for a prompt: "11월 27일, 11월 28일" or "없음"."""
+    return ', '.join(f'{m}월 {d}일' for m, d in sorted(source_dates(source_text))) or '없음'
 
 
 def validate_claims(body, source_text):

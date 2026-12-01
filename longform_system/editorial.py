@@ -1,5 +1,6 @@
 """Explanation-first editorial contract, within existing generation/review calls."""
-VERSION = 1
+import re
+VERSION = 2
 GENERATION_ORDER = (2,3,4,0,1,5,6)
 
 COMMON = '''편집 원칙: 발표문 낭독이 아니라 시청자 질문에 답하는 설명 영상이다.
@@ -12,11 +13,11 @@ COMMON = '''편집 원칙: 발표문 낭독이 아니라 시청자 질문에 답
 
 def direction(index):
     if 2 <= index <= 4:
-        return COMMON+'''\n이슈 구성: 시청자의 구체적인 물음 또는 겉보기와 실제의 차이 → 확인된 변화 →
-왜/어떻게 그런지 근거로 설명 → 그 질문의 답과 아직 모르는 점.
-핵심 설명 앞에는 자연스럽게 '쉽게 말하면', '차이는', '핵심은' 같은 전환을 사용할 수 있다.
+        return COMMON+'''\n이슈 구성(문장 단위로 지켜라): ①첫 문장은 시청자가 궁금해할 물음('~일까요?')이거나
+'겉으로는 A지만 실제로는 B'처럼 차이를 보이는 문장 ②확인된 변화(근거 있는 사실) ③'왜냐하면', '이유는',
+'차이는' 같은 말로 이유·조건·작동 원리를 푼 문장 ④'정리하면 ~입니다'처럼 첫 물음에 답하는 마지막 문장.
 첫 문장은 발표 기관 소개보다 핵심 물음/차이를 담되 따로 추출해도 이해되어야 한다.
-마지막에는 앞의 물음에 대한 답을 실제로 말하라. 추상적인 의미 부여로 끝내지 마라.'''
+아직 모르는 점이 있으면 ③과 ④ 사이에 한 문장으로 밝혀라. 추상적인 의미 부여로 끝내지 마라.'''
     if index == 0:
         return COMMON+'''\n이미 작성된 핵심 이슈가 답할 수 있는 구체적 질문/차이로 시작한다.
 날짜는 첫 문장을 밀어내지 않도록 뒤에 자연스럽게 포함한다. '가장 큰 파장' 같은 빈 과장 금지.
@@ -32,20 +33,91 @@ def direction(index):
 def review_contract(kind):
     scope = ('도입의 질문과 요약의 답이 대응하는지, 맥락은 용어/배경을 풀고 시사점은 판단 조건을 주는지'
              if kind == 'framing' else '이슈 안에서 물음/차이를 제시하고 원리·조건·비교를 설명해 답하는지')
-    return f'''\n설명력 검수 v{VERSION}: {scope} 평가한다.
+    return f"""\n설명력 검수 v{VERSION}: {scope} 평가한다.
 표면적인 물음표, '쉽게 말하면', '중요합니다'만 있으면 통과시키지 마라.
-추가 JSON editorial: {{"question_quote":"물음/대조를 담은 정확한 대본 인용",
-"explanation_quote":"원리/차이/조건을 푼 정확한 대본 인용",
-"payoff_quote":"답/새로 이해한 점의 정확한 대본 인용",
-"source_quote":"설명을 뒷받침하는 정확한 원문 인용",
+대본(검수 대상)은 문장마다 [S번호]가 붙어 있다. 물음·설명·답은 원문(검증 자료)이 아니라 이 대본에서 고르고,
+문장 번호(정수)로만 답하라. 원문에 물음이 없어도 대본에 있으면 된다. 해당하는 문장이 없으면 0.
+추가 JSON editorial: {{"question_sentence":시청자 물음 또는 겉보기와 실제의 차이를 제시한 대본 문장 번호,
+"explanation_sentence":원리·조건·이유를 푼 대본 문장 번호,
+"payoff_sentence":물음에 답하거나 새로 이해할 점을 말한 대본 문장 번호,
+"source_quote":"설명을 뒷받침하는 원문 구절을 그대로 복사. 확실하지 않으면 빈 문자열",
 "question_answered":true,"adds_understanding":true,"non_repetitive":true,
 "reason":"구체적 판단 이유"}}.
-인용은 각각 4자 이상 연속 복사. 해당 요소가 없으면 그 인용만 빈 문자열로 하고 해당 판단을 false로 한다.
-설명 부족을 사실 오류 findings에 억지로 넣지 마라. 원문에 없는 설명/비유를 만들라고 권하지 마라.'''
+물음 문장은 의문문이 아니어도 '겉으로는 A지만 실제로는 B'처럼 궁금증을 만드는 차이면 인정한다.
+세 번호는 서로 다른 문장을 고른다. 정말 없는 요소만 0으로 하고 해당 판단을 false로 한다.
+설명 부족을 사실 오류 findings에 억지로 넣지 마라. 원문에 없는 설명/비유를 만들라고 권하지 마라."""
+
+
+LABEL = re.compile(r'\[[^\]\n]+\]')            # a section label line such as [훅] is not a sentence
+MARK = re.compile(r'\[S\d+\]\s*')
+
+
+def sentences(text):
+    """The script's sentences in reading order. Reviewer and audit both number them with this one function."""
+    found = []
+    for line in str(text).splitlines():
+        line = line.strip()
+        if line and not LABEL.fullmatch(line):
+            found.extend(part.strip() for part in re.split(r'(?<=[.!?])\s+', line) if part.strip())
+    return found
+
+
+def labeled(text):
+    """The text as the reviewer reads it: every sentence prefixed [S1], [S2], ... Section labels stay as they are."""
+    out, number = [], 0
+    for line in str(text).splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if LABEL.fullmatch(stripped):
+            out.append(stripped)
+            continue
+        parts = []
+        for part in re.split(r'(?<=[.!?])\s+', stripped):
+            if part.strip():
+                number += 1
+                parts.append(f'[S{number}] {part.strip()}')
+        out.append(' '.join(parts))
+    return '\n'.join(out)
+
+
+def unlabeled(quote):
+    return MARK.sub('', quote) if isinstance(quote, str) else quote
+
+
+def _grams(value, size=3):
+    value = re.sub(r'\s+', '', value)
+    return {value[i:i + size] for i in range(len(value) - size + 1)}
+
+
+MIN_SUPPORT = 0.08       # share of a script sentence's 3-grams that one source sentence must share (real scripts: median 0.15)
+
+
+def best_support(claims, sources):
+    """The source sentence that shares the most wording with the script sentences that carry the explanation.
+
+    Used when the reviewer's own source_quote is missing or not literal. A paraphrase of real source text always
+    shares some wording with it; an explanation made up from nothing does not, and then the answer is ''.
+    """
+    candidates = [part.strip() for line in str(sources).splitlines()
+                  for part in re.split(r'(?<=[.!?])\s+', line) if len(part.strip()) >= 8]
+    best, found = MIN_SUPPORT, ''
+    for claim in claims:
+        grams = _grams(claim)
+        for candidate in candidates:
+            share = len(grams & _grams(candidate)) / len(grams) if grams else 0
+            if share >= best:
+                best, found = share, candidate
+    return found[:200]
 
 
 def audit(report,text,sources):
-    """Validate evidence fields; absence of learning value is a real hold, not a parser failure."""
+    """Validate evidence fields; absence of learning value is a real hold, not a parser failure.
+
+    The reviewer names the script sentences (by number) that carry the question, the explanation and the answer;
+    asking it to copy them out as exact quotes failed more often than the scripts did (2026-11-28..12-01: empty
+    quotes, or quotes taken from the article). Older reports with *_quote fields are still accepted.
+    """
     item = report.get('editorial')
     if not isinstance(item,dict):
         return ['editorial 객체가 없습니다.']
@@ -54,11 +126,26 @@ def audit(report,text,sources):
     for field in ('question_answered','adds_understanding','non_repetitive'):
         if type(item.get(field)) is not bool:
             errors.append('editorial.'+field+' 불리언이 없습니다.')
-    for field in ('question_quote','explanation_quote','payoff_quote','source_quote'):
-        value=item.get(field)
-        original=sources if field=='source_quote' else text
-        if not isinstance(value,str) or (value and (len(value.strip())<4 or norm(value) not in norm(original))):
-            errors.append('editorial.'+field+'는 정확한 연속 인용이어야 합니다.')
+    if any(key in item for key in ('question_sentence','explanation_sentence','payoff_sentence')):
+        lines=sentences(text)
+        for field in ('question','explanation','payoff'):
+            number=item.get(field+'_sentence')
+            if type(number) is not int or not 0<=number<=len(lines):
+                errors.append(f'editorial.{field}_sentence는 대본 문장 번호(0~{len(lines)})여야 합니다.')
+            else:
+                item[field+'_quote']=lines[number-1] if number else ''
+        quote=item.get('source_quote')
+        if not (isinstance(quote,str) and len(quote.strip())>=4 and norm(quote) in norm(sources)):
+            # The explanation must still rest on the article: look for the article sentence it paraphrases.
+            claims=[item.get('explanation_quote'),item.get('payoff_quote')]
+            item['source_quote']=best_support([c for c in claims if c],sources)
+            item['source_quote_found_by_audit']=bool(item['source_quote'])
+    else:
+        for field in ('question_quote','explanation_quote','payoff_quote','source_quote'):
+            value=item.get(field)
+            original=sources if field=='source_quote' else text
+            if not isinstance(value,str) or (value and (len(value.strip())<4 or norm(value) not in norm(original))):
+                errors.append('editorial.'+field+'는 정확한 연속 인용이어야 합니다.')
     if not isinstance(item.get('reason'),str) or not item['reason'].strip():
         errors.append('editorial.reason이 없습니다.')
     if not errors:
