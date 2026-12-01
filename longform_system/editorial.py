@@ -84,6 +84,15 @@ def labeled(text):
     return '\n'.join(out)
 
 
+def asking(text):
+    """Numbers of the sentences that end with a question mark: a hint for the reviewer, never a verdict.
+
+    2026-12-01 (run 46568527741): the reviewer answered question_sentence 0 for an issue whose first sentence was
+    "...합의가 안 된 이유가 뭘까요?", then the retry did the same; each miss costs a repair and a re-review.
+    """
+    return [n for n, sentence in enumerate(sentences(text), 1) if sentence.rstrip('"\'”’» ').endswith('?')]
+
+
 def unlabeled(quote):
     return MARK.sub('', quote) if isinstance(quote, str) else quote
 

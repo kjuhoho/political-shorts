@@ -187,7 +187,12 @@ def generate(writer, stories, out, existing=None):
         record_event_reviews(story,report)
     indices = (0,1,5,6)
     frame = '\n'.join(f'[{SECTIONS[i][1]}]\n{drafts[i]}' for i in indices)
-    frame_evidence = '\n'.join(evidence(s,budget=1600) for s in stories)
+    # The frame sections restate what the three verified issue drafts say (they were written from them), but those
+    # drafts were checked against 4,000 characters of each article and the frame review sees 1,600. 2026-12-01: it
+    # scored the frame 42 because "미래대응기금" was not in the shortened text. The drafts count as evidence here.
+    verified = '\n'.join(f'[이슈 {n+1}] {drafts[n+2]}' for n in range(3))
+    frame_evidence = ('\n'.join(evidence(s,budget=1600) for s in stories)
+                      + '\n\n전체 원문 검수를 통과한 이슈 대본(도입·맥락·시사점·요약이 이 내용을 되풀이하는 것은 근거로 인정):\n' + verified)
     report = review(writer, frame, frame_evidence,kind='framing')
     save(out.with_suffix('.framing-initial.json'), report)
     if not accepted(report):

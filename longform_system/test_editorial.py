@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
-from .editorial import audit, GENERATION_ORDER, sentences, labeled
+from .editorial import audit, GENERATION_ORDER, sentences, labeled, asking
 from .guards import accepted,review
 from .daily import generate,SECTIONS
 from .test_visuals import stories
@@ -165,3 +165,41 @@ class SentenceSelection(unittest.TestCase):
         writer.json.return_value = value
         review(writer, '제목입니다.', SOURCE, kind='title')
         self.assertNotIn('[S1]', writer.json.call_args.args[0])
+
+    def test_reviewer_is_told_which_sentences_end_in_a_question_mark(self):
+        self.assertEqual(asking('[훅]\n왜 다른가요? 같습니다. 정말입니까?” 끝입니다.'), [1])
+        self.assertEqual(asking('그가 물었습니다. “왜 다른가요?”'), [2])          # a closing quote does not hide the question
+        self.assertEqual(asking('물음이 없습니다. 그렇습니다.'), [])
+        writer = Mock()
+        writer.json.return_value = numbered()
+        review(writer, TEXT, SOURCE)
+        self.assertIn('물음표로 끝나는 대본 문장 = S1.', writer.json.call_args.args[0])
+        writer.json.return_value = numbered(question=0)
+        review(writer, '물음이 없습니다. 쉽게 말하면 다릅니다. 그래서 확인합니다.', SOURCE)
+        self.assertIn('물음표로 끝나는 대본 문장 = 없음.', writer.json.call_args.args[0])
+        value = passing()
+        value.pop('editorial')
+        writer.json.return_value = value
+        review(writer, '제목입니까?', SOURCE, kind='title')
+        self.assertNotIn('물음표로 끝나는', writer.json.call_args.args[0])
+
+    def test_framing_review_sees_the_issue_drafts_that_passed_the_full_source_check(self):
+        writer = Mock()
+        def ask(prompt, limit):
+            n = int(re.search(r'본문만 공백 기준 (\d+)어절', prompt)[1])
+            return ' '.join(['설명합니다.'] * n)
+        writer.ask.side_effect = ask
+        seen = []
+        def fake_review(w, text, sources, kind='script', source_bundle=None):
+            seen.append((kind, sources))
+            return passing()
+        with tempfile.TemporaryDirectory() as tmp, patch('longform_system.daily.validate'), \
+                patch('longform_system.daily.review', side_effect=fake_review):
+            generate(writer, stories(), Path(tmp) / 'script.md')
+        kinds = [kind for kind, _ in seen]
+        self.assertEqual(kinds, ['script', 'script', 'script', 'framing'])
+        framing = seen[-1][1]
+        self.assertIn('전체 원문 검수를 통과한 이슈 대본', framing)
+        for n in (1, 2, 3):
+            self.assertIn(f'[이슈 {n}] 설명합니다.', framing)
+        self.assertNotIn('전체 원문 검수를 통과한', seen[0][1])        # the issue reviews keep the plain article text

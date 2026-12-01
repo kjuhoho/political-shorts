@@ -98,6 +98,10 @@ class UsageGuards(unittest.TestCase):
         # repair (~6k), its re-review (~6k) and the title call and review (~4k) still had to follow.
         self.assertGreaterEqual(Writer.MAX_TOKENS, 51323 + 6000 + 6000 + 4000)
         self.assertGreaterEqual(Writer.MAX_CALLS, 12 + 2 + 2)
+        # 2026-12-01 (run 46568527741): three unlucky reviews took 65,675 tokens in 15 calls, and the framing repair,
+        # its re-review and the title (~16k, 3 calls) were still to come.
+        self.assertGreaterEqual(Writer.MAX_TOKENS, 65675 + 16000)
+        self.assertGreaterEqual(Writer.MAX_CALLS, 15 + 3)
 
     def test_budget_stops_before_provider_call(self):
         with tempfile.TemporaryDirectory() as folder:

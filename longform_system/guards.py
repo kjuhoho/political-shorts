@@ -142,7 +142,7 @@ def publication_reviews_ok(meta):
 
 
 def review(writer, text, sources, kind='script', source_bundle=None):
-    from .editorial import review_contract, audit, labeled
+    from .editorial import review_contract, audit, labeled, asking
     shown = text if kind == 'title' else labeled(text)
     prompt = (f'기준일: {now():%Y년 %m월 %d일} (한국시간)\n{RUBRIC}\n'
               + ('제목 검수다. 명사형 제목과 브리핑 브랜드 문구를 허용한다. 원문 제목을 그대로 복사할 필요는 없다. '
@@ -153,6 +153,10 @@ def review(writer, text, sources, kind='script', source_bundle=None):
               + ('' if kind == 'title' else '검수 대상 대본은 문장마다 [S번호]가 붙어 있다. 인용할 때 [S번호]는 복사하지 마라.\n')
               + f'원문(검증 자료):\n{sources}\n'
               + ('검수 대상:\n' if kind == 'title' else '대본(검수 대상):\n') + shown)
+    if kind != 'title':
+        marks = ', '.join(f'S{n}' for n in asking(text)) or '없음'
+        prompt += (f'\n(참고: 물음표로 끝나는 대본 문장 = {marks}. 물음표만으로 합격시키지 말고 같은 이슈 안에서 '
+                   '실제로 답하는지 판단하라.)')
     if kind != 'title':
         prompt += review_contract(kind)
     if source_bundle and any(s.get('language')=='en' for s in source_bundle['sources']):
