@@ -1,7 +1,7 @@
 name: daily political longform
 
 on:
-  # Later slots retry only setup/collection failures before any LLM attempt.
+  # The first slot builds; if its run failed, the next slot continues from its draft once (retry-<day>), see gate.py.
   schedule:
     - cron: "20 6 * * *"
     - cron: "50 6 * * *"
@@ -31,26 +31,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: gate
-        run: |
-          today=$(TZ=Asia/Seoul date +%F)
-          last=$(cat longform_system/state/last_success_date.txt 2>/dev/null || true)
-          receipt="longform_system/state/uploads/longform-$today.json"
-          attempt="longform_system/state/uploads/generation-$today.json"
-          if [ -f "$receipt" ] || { [ "${{ github.event_name }}" = "schedule" ] && { [ "$today" = "$last" ] || [ -f "$attempt" ]; }; }; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "No new video built: existing upload/reservation or daily generation attempt ($today)." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m longform_system.gate
       - if: steps.gate.outputs.skip != 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - if: steps.gate.outputs.skip != 'true' && github.event_name == 'workflow_dispatch' && inputs.resume_run != ''
+      - if: steps.gate.outputs.skip != 'true' && (inputs.resume_run != '' || steps.gate.outputs.resume_run != '')
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.resume_run }}
+          run-id: ${{ inputs.resume_run || steps.gate.outputs.resume_run }}
           pattern: longform-*
           merge-multiple: true
           path: longform_resume
@@ -78,17 +70,30 @@ jobs:
           LONGFORM_GROQ_API_KEY: ${{ secrets.LONGFORM_GROQ_API_KEY }}
           LONGFORM_AUTO_PUBLISH: ${{ secrets.LONGFORM_AUTO_PUBLISH }}
           GH_TOKEN: ${{ github.token }}
-          RESUME_RUN: ${{ inputs.resume_run }}
+          RESUME_RUN: ${{ inputs.resume_run || steps.gate.outputs.resume_run }}
           LONGFORM_TTS_PROVIDER: ${{ vars.LONGFORM_TTS_PROVIDER }}
           LONGFORM_FISH_API_KEY: ${{ secrets.LONGFORM_FISH_API_KEY }}
           LONGFORM_FISH_VOICE_ID: ${{ secrets.LONGFORM_FISH_VOICE_ID }}
           LONGFORM_FISH_USE_ACK: ${{ vars.LONGFORM_FISH_USE_ACK }}
         run: |
+          today=$(TZ=Asia/Seoul date +%F)
           publish=""
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$LONGFORM_AUTO_PUBLISH" = "true" ]; then publish="--publish"; fi
+          # Scheduled runs publish unless the secret is explicitly "false": the quality gates decide what may go
+          # out, and an unset secret must not silently turn a fully automatic channel into an artifact-only one.
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$LONGFORM_AUTO_PUBLISH" != "false" ]; then publish="--publish"; fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.publish }}" = "true" ]; then publish="--publish"; fi
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -z "$publish" ]; then
+            echo "::warning::LONGFORM_AUTO_PUBLISH is 'false': this scheduled run builds an artifact only and publishes nothing."
+          fi
           resume=""
-          if [ -n "$RESUME_RUN" ]; then resume="--resume-dir longform_resume"; fi
+          if [ -n "$RESUME_RUN" ]; then
+            if [ "${{ github.event_name }}" != "schedule" ] || { [ -f "longform_resume/$today.script.md" ] && [ -f longform_resume/sources.json ]; }; then
+              resume="--resume-dir longform_resume"
+            else
+              echo "Run $RESUME_RUN left no usable draft for $today; starting a fresh attempt." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "Mode: event=${{ github.event_name }}, publish=${publish:-no (artifact only)}, resume=${resume:-no}" >> "$GITHUB_STEP_SUMMARY"
           python -m longform_system.daily $publish $resume
       - if: always() && steps.gate.outputs.skip != 'true'
         name: Record outcome and usage

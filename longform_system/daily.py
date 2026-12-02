@@ -25,6 +25,16 @@ def save(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding='utf-8')
 
 
+def attempt_key(ledger, day):
+    """Reservation key for a scheduled generation attempt.
+
+    The first attempt of a KST day reserves generation-<day>. When it failed, the workflow gate allows exactly one
+    automatic second attempt, which reserves retry-<day>; a third cannot reserve (the ledger refuses a duplicate), so
+    a day costs at most two full generations of Groq tokens.
+    """
+    return 'retry-'+day if ledger.get('generation-'+day) else 'generation-'+day
+
+
 def generate(writer, stories, out, existing=None):
     drafts, reports = ['']*7, []
     date = now().strftime('%Y년 %m월 %d일')
@@ -288,7 +298,8 @@ def main():
     import os
     if os.environ.get('GITHUB_EVENT_NAME') == 'schedule':
         from .ledger import Ledger
-        Ledger().reserve('generation-'+day, digest_file(args.output_dir/'sources.json'))
+        ledger = Ledger()
+        ledger.reserve(attempt_key(ledger, day), digest_file(args.output_dir/'sources.json'))
     writer = Writer(args.output_dir)
     script_path = args.output_dir/f'{day}.script.md'
     script, reports = generate(writer, stories, script_path, existing)
