@@ -131,23 +131,35 @@ def generate(writer, stories, out, existing=None):
         print(f'Section {label}: {len(text.split())} words', flush=True)
     # Repair only the section responsible for an out-of-band total. Always
     # retain original evidence and re-review the final assembled narration.
-    for attempt in range(3):
-        total = sum(len(d.split()) for d in drafts)
-        if 460 <= total <= 560:
-            break
-        deltas = [len(d.split())-SECTIONS[i][2] for i,d in enumerate(drafts)]
-        i = (max if total > 560 else min)(range(7), key=lambda n: deltas[n])
-        target = max(25, len(drafts[i].split()) + 510-total)
-        source = evidence(stories[i-2]) if 2 <= i <= 4 else '\n'.join(evidence(s,budget=1600) for s in stories)
-        revised = writer.ask(f'''기준일 {date}. 아래 '{SECTIONS[i][1]}' 대본의 분량만 조절하라.
+    def fit_length(allowed=range(7)):
+        """Rewrite one section at a time until the total is 460-560 words; True when a section changed.
+
+        2026-12-02: every review passed, then the framing repair came back with 21/41/40/33 words for the four
+        framing sections (budget 34/51/85/69) and validate() refused the 390-word script after 13 calls and 60k
+        tokens. Once the issue sections have been reviewed only the framing sections may still change here, because
+        the framing review that follows covers exactly those.
+        """
+        changed = False
+        for attempt in range(3):
+            total = sum(len(d.split()) for d in drafts)
+            if 460 <= total <= 560:
+                break
+            deltas = [len(d.split())-SECTIONS[i][2] for i,d in enumerate(drafts)]
+            i = (max if total > 560 else min)(allowed, key=lambda n: deltas[n])
+            target = max(25, len(drafts[i].split()) + 510-total)
+            source = evidence(stories[i-2]) if 2 <= i <= 4 else '\n'.join(evidence(s,budget=1600) for s in stories)
+            revised = writer.ask(f'''기준일 {date}. 아래 '{SECTIONS[i][1]}' 대본의 분량만 조절하라.
 현재 전체 {total}어절. 이 구간을 공백 기준 약 {target}어절로 {'줄여라' if total > 560 else '풀어 설명하라'}.
 원문에 없는 사실/날짜/수치/전망을 추가하지 마라. 상대 입장과 주장 귀속 보존. 중복 반복 금지.
 완결된 한국어 내레이션만 반환. 훅의 기준일은 보존.
 {direction(i)}
 근거:\n{source}\n기존 대본:\n{drafts[i]}''', 3200)
-        candidate_total = total-len(drafts[i].split())+len(revised.split())
-        if abs(candidate_total-510) < abs(total-510):
-            drafts[i] = checked(revised, i)
+            candidate_total = total-len(drafts[i].split())+len(revised.split())
+            if abs(candidate_total-510) < abs(total-510):
+                drafts[i] = checked(revised, i)
+                changed = True
+        return changed
+    fit_length()
     def assemble():
         parts = []
         for i, ((stamp,label,_), body) in enumerate(zip(SECTIONS,drafts)):
@@ -186,6 +198,8 @@ def generate(writer, stories, out, existing=None):
         from .international import record_event_reviews
         record_event_reviews(story,report)
     indices = (0,1,5,6)
+    if fit_length(indices):
+        out.write_text(assemble(), encoding='utf-8')
     frame = '\n'.join(f'[{SECTIONS[i][1]}]\n{drafts[i]}' for i in indices)
     # The frame sections restate what the three verified issue drafts say (they were written from them), but those
     # drafts were checked against 4,000 characters of each article and the frame review sees 1,600. 2026-12-01: it
@@ -199,7 +213,9 @@ def generate(writer, stories, out, existing=None):
         fixed = writer.json(f'''기준일 {date}. 아래 검수 오류를 원문에 근거해서 모두 수정하라.
 {json.dumps(report,ensure_ascii=False)}
 기관명·사건 발생일 정확성, 주장 귀속, 아직 예정인 일의 시제를 확인.
-훅에 기준일 유지. 각 구간 분량 유지. 요약에는 반드시 서로 다른 세 이슈 모두 포함.
+훅에 기준일 유지. 요약에는 반드시 서로 다른 세 이슈 모두 포함.
+분량(공백 기준 어절): {', '.join(f'{SECTIONS[i][1]} 현재 {len(drafts[i].split())}, 목표 {SECTIONS[i][2]}' for i in indices)}.
+각 구간을 목표 어절 수(±10%)에 맞춰 쓰고, 수정하면서 분량을 줄이지 마라. 전체 분량이 460~560어절이어야 한다.
 {direction(0)}
 요약은 도입에서 던진 물음의 답을 빠짐없이 전달하라.
 JSON 형식: {{"hook":"본문","context":"본문","implications":"본문","outro":"본문"}}
@@ -208,6 +224,7 @@ JSON 형식: {{"hook":"본문","context":"본문","implications":"본문","outro
             if not isinstance(fixed.get(key),str) or not fixed[key].strip():
                 raise RuntimeError('Invalid framing revision')
             drafts[i] = fixed[key].strip()
+        fit_length(indices)
         out.write_text(assemble(), encoding='utf-8')
         frame = '\n'.join(f'[{SECTIONS[i][1]}]\n{drafts[i]}' for i in indices)
         report = review(writer, frame, frame_evidence,kind='framing')

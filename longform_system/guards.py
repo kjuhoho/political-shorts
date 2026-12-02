@@ -262,6 +262,8 @@ def validate_claims(body, source_text):
             raise RuntimeError(f'Unsupported superlative: {claim}')
     if re.search(r'\d+(?:현대|현재|오늘|이번)', body):
         raise RuntimeError('Malformed numeric fragment in narration')
+    if re.search(r'(?<!\d)20\d{3,}\s*년', body):
+        raise RuntimeError('Malformed year in narration')              # 2026-12-02 draft hook: "2022026년"
     allowed = set(re.findall(r'(?<!\d)(20\d{2})(?!\d)', source_text)) | {str(now().year)}
     for year in re.findall(r'(?<!\d)(20\d{2})\s*년', body):
         if year not in allowed:

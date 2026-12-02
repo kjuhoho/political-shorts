@@ -18,6 +18,12 @@ class PreflightTests(unittest.TestCase):
                 validate_claims(text, '번호 1202099. 기준일 2026년')
         validate_claims('2020년 사건', '2020년 당시 사건')
 
+    def test_a_year_with_extra_digits_is_malformed(self):
+        # 2026-12-02: the draft hook said "2022026년 12월 02일"; only the framing review noticed, one call later
+        with self.assertRaisesRegex(RuntimeError, 'Malformed year'):
+            validate_claims('2022026년 12월 02일 브리핑입니다.', '2026년 12월 02일')
+        validate_claims('2026년 12월 02일 브리핑입니다.', '2026년 12월 02일')
+
     def test_bad_year_corrected_once_before_remaining_generation(self):
         writer = Mock()
         calls = []
@@ -119,3 +125,96 @@ class IssueDateTests(unittest.TestCase):
         self.assertIn('원문으로 확인되는 날짜: 11월 27일', calls[1])
         self.assertIn('script.preflight.json', files)
         self.assertNotIn('11월 28일', script.split('핵심 2')[0].split('핵심 1')[1])
+
+
+class FramingLengthTests(unittest.TestCase):
+    """2026-12-02: all four reviews passed, then the framing repair came back with 390 words in total and the
+    script was refused at the very end (13 calls, 60k tokens, nothing published)."""
+
+    FRAMING = ('훅', '맥락', '시사점', '요약 + 예고')
+
+    def run_generate(self, repaired_words):
+        asked, framing_texts = [], []
+
+        def ask(prompt, limit):
+            asked.append(prompt)
+            if '분량만 조절하라' in prompt:
+                return ' '.join(['보강합니다.'] * int(re.search(r'약 (\d+)어절', prompt)[1]))
+            n = int(re.search(r'본문만 공백 기준 (\d+)어절', prompt)[1])
+            return ' '.join(['설명합니다.'] * n)
+
+        writer = Mock()
+        writer.ask.side_effect = ask
+        writer.json.return_value = dict(hook=' '.join(['짧습니다.'] * repaired_words), context=' '.join(['짧습니다.'] * repaired_words),
+                                        implications=' '.join(['짧습니다.'] * repaired_words), outro=' '.join(['짧습니다.'] * repaired_words))
+
+        def review(w, text, sources, kind='script', source_bundle=None):
+            if kind == 'framing':
+                framing_texts.append(text)
+                if len(framing_texts) == 1:
+                    return dict(passing(), score=45, facts_ok=False, issues=['연도 오류'], findings=[dict(
+                        script_quote='설명합니다.', source_quote='확인된 원문입니다.', reason='x')])
+            return passing()
+
+        with tempfile.TemporaryDirectory() as tmp, patch('longform_system.daily.validate'), \
+                patch('longform_system.daily.review', side_effect=review):
+            script, _ = generate(writer, stories(), Path(tmp)/'script.md')
+        return script, asked, framing_texts, writer
+
+    @staticmethod
+    def words(script):
+        body = re.sub(r'(?m)^##.*$|^\[화면 출처.*$', '', script).replace('[SHORTS_HOOK]', '')
+        return len(body.split())
+
+    def test_a_framing_repair_that_shrinks_the_script_is_lengthened_before_the_re_review(self):
+        script, asked, framing_texts, writer = self.run_generate(repaired_words=5)
+        self.assertTrue(460 <= self.words(script) <= 560, self.words(script))
+        self.assertEqual(len(framing_texts), 2)                       # the lengthened sections were reviewed again
+        self.assertIn('보강합니다.', framing_texts[1])
+        self.assertNotIn('보강합니다.', framing_texts[0])
+        lengthened = [prompt for prompt in asked if '분량만 조절하라' in prompt]
+        self.assertTrue(lengthened)
+        for prompt in lengthened:                                     # reviewed issue sections are never rewritten here
+            self.assertTrue(any(f"'{label}' 대본" in prompt for label in self.FRAMING), prompt[:80])
+        repair_prompt = writer.json.call_args.args[0]
+        self.assertIn('수정하면서 분량을 줄이지 마라', repair_prompt)
+        for label in self.FRAMING:                                    # the repair is told the target sizes
+            self.assertRegex(repair_prompt, rf'{re.escape(label)} 현재 \d+, 목표 \d+')
+
+    def test_a_framing_repair_of_the_right_size_costs_no_extra_call(self):
+        script, asked, framing_texts, _ = self.run_generate(repaired_words=60)
+        self.assertEqual(len(framing_texts), 2)
+        self.assertFalse([prompt for prompt in asked if '분량만 조절하라' in prompt])
+        self.assertTrue(460 <= self.words(script) <= 560, self.words(script))
+
+    def test_an_issue_repair_that_shrinks_the_script_is_fixed_on_the_framing_sections_before_their_review(self):
+        asked, framing_texts, script_reviews = [], [], []
+
+        def ask(prompt, limit):
+            asked.append(prompt)
+            if '분량만 조절하라' in prompt:
+                return ' '.join(['보강합니다.'] * int(re.search(r'약 (\d+)어절', prompt)[1]))
+            if '지적을 전부 수정하라' in prompt:
+                return ' '.join(['고쳤습니다.'] * 5)                     # the repaired issue is far shorter than its 93 words
+            n = int(re.search(r'본문만 공백 기준 (\d+)어절', prompt)[1])
+            return ' '.join(['설명합니다.'] * n)
+
+        def review(w, text, sources, kind='script', source_bundle=None):
+            if kind == 'framing':
+                framing_texts.append(text)
+                return passing()
+            script_reviews.append(text)
+            return dict(passing(), score=70, facts_ok=False, issues=['x'], findings=[dict(
+                script_quote='설명합니다.', source_quote='확인된 원문입니다.', reason='x')]) if len(script_reviews) == 1 else passing()
+
+        writer = Mock()
+        writer.ask.side_effect = ask
+        with tempfile.TemporaryDirectory() as tmp, patch('longform_system.daily.validate'), \
+                patch('longform_system.daily.review', side_effect=review):
+            script, _ = generate(writer, stories(), Path(tmp)/'script.md')
+        self.assertIn('고쳤습니다.', script)
+        self.assertTrue(460 <= FramingLengthTests.words(script) <= 560, FramingLengthTests.words(script))
+        self.assertEqual(len(framing_texts), 1)
+        self.assertIn('보강합니다.', framing_texts[0])                    # lengthened before the one framing review
+        for prompt in (prompt for prompt in asked if '분량만 조절하라' in prompt):
+            self.assertTrue(any(f"'{label}' 대본" in prompt for label in FramingLengthTests.FRAMING), prompt[:80])
