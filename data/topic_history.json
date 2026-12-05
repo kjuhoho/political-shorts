@@ -3589,5 +3589,23 @@
   "frame": "poll",
   "remote_id": "9ySY_eJYB5c",
   "platform": "youtube"
+ },
+ {
+  "published_ts": 1796456455,
+  "signature": "검증 검찰 국민의힘 나경원 넘어 대상 맡길 수사 수사권 없다 이재명 한준호",
+  "actor": "나경원",
+  "headline": "나경원 \"한준호, 검증 대상 넘어 수사 대상...수사권 맡길 수 없다\"",
+  "frame": "scandal",
+  "remote_id": "SZ3sRmBwFy8",
+  "platform": "youtube"
+ },
+ {
+  "published_ts": 1796456455,
+  "signature": "검증 국힘 날조범 넘어 대상 사퇴해야 수사 인생 한준호",
+  "actor": "",
+  "headline": "국힘 \"'인생 날조범' 한준호 사퇴해야...검증 넘어 수사 대상\"",
+  "frame": "scandal",
+  "remote_id": "SZ3sRmBwFy8",
+  "platform": "youtube"
  }
 ]
