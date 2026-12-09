@@ -102,8 +102,10 @@ def _process_story(
     cluster_id: int, cfg: Settings, do_publish: bool, report: RunReport,
     enforce_variety: bool = True, min_agent_score: int | None = None,
     script_cache: dict[int, Any] | None = None, forced_script: Any | None = None,
-    allow_thin: bool = False, relax: bool = False,
+    allow_thin: bool = False, relax: bool = False, allow_dup: bool = False,
 ) -> StoryOutcome:
+    """`allow_dup` is the guarantee ladder's last resort: a story the channel already covered (or one that
+    saturates the theme) is made anyway, because "two posts a day, always" outranks "never repeat a story"."""
     out = StoryOutcome(cluster_id=cluster_id)
     try:
         # `forced_script`, when given, skips build_script() entirely and
@@ -120,6 +122,8 @@ def _process_story(
         # trivially pass (out.agent_score is already >= floor by construction).
         def _skip_early(p: dict[str, Any]) -> bool:
             """Already covered, or the topic is saturated? Decided BEFORE any LLM call."""
+            if allow_dup:
+                return False
             _sig = story_signature(p["headline"], p.get("entities"), p.get("frame", ""))
             _pe = p.get("entities") or {}
             _ppl = {str(n) for n in (_pe.get("politicians") or []) if n and str(n) in p["headline"]}
@@ -194,7 +198,10 @@ def _process_story(
                        if n and str(n) in script["headline"]}
             is_dup, why = recent_duplicate(conn, sig, cfg, actor=actor, people=_people)
             sat = _theme_saturated(conn, sig, actor, cfg) if (enforce_variety and not is_dup) else ""
-        if is_dup or sat:
+        if (is_dup or sat) and allow_dup:
+            log.warning("cluster %d covers a story the channel already ran (%s) — made anyway: the day's post "
+                        "must go out", cluster_id, why or sat)
+        elif is_dup or sat:
             out.status = "skipped"
             out.reason = f"이미 다룬 이슈 ({why})" if is_dup else sat
             with connect(cfg.db_path) as conn:
@@ -398,7 +405,8 @@ def _guarantee_publish(cfg: Settings, do_publish: bool, report: RunReport, scrip
       tier 2  the best already-built candidates (their scripts are cached: no LLM cost), invariants and the AI
               bar waived, quality >= 70, no render defect
       tier 3  clusters not yet tried, built even when thin (research fills the gap), same waivers
-    Duplicates of a story already covered and safety.py blocks still skip a candidate."""
+      tier 4  stories the channel already covered (best-sourced first), built anyway — see below
+    safety.py blocks and broken files still skip a candidate; a duplicate is skipped in tiers 2-3 only."""
     if not (do_publish and getattr(cfg, "guarantee_publish", True)) or ready() >= limit:
         return
     log.warning("no candidate cleared the normal bars — guarantee ladder: publishing the best available story")
@@ -436,6 +444,39 @@ def _guarantee_publish(cfg: Settings, do_publish: bool, report: RunReport, scrip
         report.stories.append(_process_story(cid, cfg, do_publish, report, enforce_variety=False,
                                               min_agent_score=0, script_cache=script_cache,
                                               allow_thin=True, relax=True))
+    # tier 4: on a one-story news day (2026-12-08/09: the Cho Hee-dae impeachment and the Han Jun-ho hearing were
+    # EVERY candidate, and each was a "duplicate" of a short from the day before) tiers 2 and 3 skip everything and
+    # the slot stays empty. The day's post outranks the repeat rule, so build the best-sourced of those stories
+    # for real. Safety and file integrity still hold it back.
+    for cid in _duplicate_candidates(report, script_cache, cluster_ids)[:3]:
+        if ready() >= limit:
+            break
+        log.info("guarantee tier 4: building cluster %d although the channel already covered it", cid)
+        report.stories.append(_process_story(cid, cfg, do_publish, report, enforce_variety=False,
+                                              min_agent_score=0, script_cache=script_cache,
+                                              allow_thin=True, relax=True, allow_dup=True))
+
+
+_DUP_REASONS = ("이미 다룬 이슈", "다양성 확보")
+
+
+def _duplicate_candidates(report: RunReport, script_cache: dict[int, Any], cluster_ids: list[int]) -> list[int]:
+    """Clusters that were turned away only because the channel already ran that story, best material first
+    (more sources, then more facts/claims/interpretations, then the pipeline's own priority order)."""
+    seen: list[int] = []
+    for s in report.stories:
+        if (getattr(s, "status", "") == "skipped" and any(w in str(getattr(s, "reason", "")) for w in _DUP_REASONS)
+                and s.cluster_id not in seen):
+            seen.append(s.cluster_id)
+
+    def _material(cid: int) -> tuple[int, int, int]:
+        sc = script_cache.get(cid) if isinstance(script_cache.get(cid), dict) else {}
+        counts = sc.get("counts") or {}
+        facts = sum(int(counts.get(k, 0) or 0) for k in ("facts", "claims", "interpretations"))
+        order = cluster_ids.index(cid) if cid in cluster_ids else len(cluster_ids)
+        return (-int(sc.get("n_sources", 0) or 0), -facts, order)
+
+    return sorted(seen, key=_material)
 
 
 def _render_defect(qr: Any) -> bool:
