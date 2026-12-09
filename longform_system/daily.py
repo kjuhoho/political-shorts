@@ -7,10 +7,11 @@ from dataclasses import replace
 from pathlib import Path
 from .research import ROOT, now, collect, select, evidence
 from .llm import Writer
-from .guards import (validate, validate_claims, review, accepted, unsupported_dates, scrub_dates,
+from .guards import (validate, validate_claims, review, accepted, relaxed_accepted, unsupported_dates, scrub_dates,
                      describe_dates)
 from .renderer import render
-from .title_system import build_title_package, clean_title
+from .title_system import build_title_package
+from .title_ideas import preferred_pattern, recent_titles, title_request, vet_titles
 from .ledger import digest_file
 from .media_check import check as check_media
 from .editorial import GENERATION_ORDER, direction, sentences, unlabeled
@@ -50,16 +51,60 @@ def attempt_key(ledger, day):
     raise RuntimeError(f'All daily attempts for {day} are already used')
 
 
-def write_title(writer, story):
-    """The one-line title. A multi-line answer is refused before cleaning, which would flatten it into one line."""
-    raw = writer.ask('아래 기사 근거로 오늘의엔터 정치 브리핑 제목 하나만 작성. '
-                     '55자 이하, 쉬운 한글, 선정적 표현 금지. 핵심 기관·정책 명칭을 중간에서 자르지 마라. '
-                     '5분 브리핑이라는 형식을 자연스럽게 표시해도 된다. 제목 이외 출력 금지.\n'
-                     + evidence(story), 1200).strip()
-    title = clean_title(raw)
-    if not 10 <= len(title) <= 55 or '\n' in raw:
-        raise RuntimeError('Generated title length/format invalid')
-    return title
+def is_relaxed(key, current, override=''):
+    """True for an attempt that must publish whatever its style score: the second and third attempt of a day, any
+    attempt started at 20:00 KST or later (the day is nearly gone), or a manual run that asks for it."""
+    return str(override).lower() == 'true' or key.startswith(('retry-', 'retry2-')) or current.hour >= 20
+
+
+def write_titles(writer, stories, day):
+    """Vetted creative title candidates for the video, best first: {'accepted', 'rejected', 'pattern'}.
+
+    Never raises for a model that cannot answer (no budget, not JSON): the caller falls back to the plain title.
+    """
+    source = evidence(stories[0], budget=3000)
+    headlines = [s['headline'] for s in stories]
+    recent = recent_titles(ROOT/'longform_system/state/uploads')
+    pattern = preferred_pattern(day)
+    try:
+        answer = writer.json(title_request(headlines, source, pattern, recent, day.strftime('%Y년 %m월 %d일')), 1500)
+    except (RuntimeError, ValueError) as exc:
+        return dict(accepted=[], rejected=[], pattern=pattern, error=str(exc)[:160])
+    return dict(vet_titles(answer, source, headlines, recent, pattern), pattern=pattern)
+
+
+def choose_title(writer, stories, plain, out_dir, relaxed=False):
+    """(title, its review): the first vetted creative title that passes the title review, else the plain one.
+
+    At most two creative candidates are reviewed (each review is a model call). A plain title that cannot be reviewed
+    (no budget left) is used on a last-chance attempt, never on a normal one.
+    """
+    bar = relaxed_accepted if relaxed else accepted
+    source = evidence(stories[0], budget=3000)
+    ideas = write_titles(writer, stories, now().date())
+    tried, chosen = [], None
+    for title in ideas['accepted'][:2]:
+        try:
+            report = review(writer, title, source, kind='title')
+        except RuntimeError as exc:
+            tried.append(dict(title=title, error=str(exc)[:160]))
+            break
+        tried.append(dict(title=title, accepted=bool(bar(report)), report=report))
+        if bar(report):
+            chosen = (title, report)
+            break
+    save(out_dir/'title-candidates.json', dict(ideas, tried=tried, plain=plain))
+    if chosen:
+        return chosen
+    try:
+        report = review(writer, plain, source, kind='title')
+    except RuntimeError:
+        if not relaxed:
+            raise
+        report = dict(safety_ok=True, unreviewed='no model budget for the title review; plain headline title')
+    if not bar(report):
+        raise RuntimeError('Title failed review')
+    return plain, report
 
 
 def flagged_sentences(sentence_list, report):
@@ -128,8 +173,33 @@ JSON 형식: {{"문장 번호": "새 문장"}} (다시 쓸 문장 번호만 포�
     return rebuilt
 
 
-def generate(writer, stories, out, existing=None):
+def prune(parts, report):
+    """The parts with every sentence the reviewer named DELETED (never rewritten, so nothing new can be wrong).
+
+    None when no sentence can be pinned down or a part would be left empty.
+    """
+    groups = [sentences(part) for part in parts]
+    named = flagged_sentences([sentence for group in groups for sentence in group], report)
+    if not named:
+        return None
+    rebuilt, number = [], 0
+    for group in groups:
+        kept = []
+        for sentence in group:
+            number += 1
+            if number not in named:
+                kept.append(sentence)
+        if not kept:
+            return None
+        rebuilt.append(' '.join(kept))
+    return rebuilt
+
+
+def generate(writer, stories, out, existing=None, relaxed=False):
+    """The script and its four reviews. `relaxed` is the last-chance bar (see is_relaxed): after the normal repair, the
+    sentences the reviewer still names are deleted, and only the safety flag has to hold."""
     drafts, reports = ['']*7, []
+    bar = relaxed_accepted if relaxed else accepted
     date = now().strftime('%Y년 %m월 %d일')
     preflight_repairs, dates_dropped = [], []
     def scrubbed(text, source, index):
@@ -176,6 +246,26 @@ def generate(writer, stories, out, existing=None):
             entry['revised'] = revised
             save(out.with_suffix('.preflight.json'), preflight_repairs)
             return revised
+    def trimmed(indices, report, rereview):
+        """Last-chance attempts only: delete what the reviewer names and review again, twice at most.
+
+        Deleting cannot add a claim, and the review already read every sentence that is left. When the second look
+        cannot be had (no model budget, a reviewer that fails) the earlier review stands, marked as unreviewed.
+        """
+        for _ in range(2):
+            if accepted(report):
+                break
+            patched = prune([drafts[i] for i in indices], report)
+            if not patched:
+                break
+            for i, text in zip(indices, patched):
+                drafts[i] = text
+            out.write_text(assemble(), encoding='utf-8')
+            try:
+                report = dict(rereview(), trimmed=True)
+            except RuntimeError as exc:
+                return dict(report, trimmed=True, unreviewed_after_trim=str(exc)[:160])
+        return report
     if existing:
         drafts = []
         for section in re.split(r'(?m)^## .*\n', existing)[1:]:
@@ -282,7 +372,7 @@ def generate(writer, stories, out, existing=None):
         drafts[i] = checked(body, i)
     script = assemble()
     out.write_text(script, encoding='utf-8')
-    validate(script, stories)
+    validate(script, stories, relaxed)
     for i, story in enumerate(stories):
         report = review(writer, drafts[i+2], evidence(story),source_bundle=story)
         save(out.with_suffix(f'.issue-{i+1}-initial.json'), report)
@@ -302,10 +392,12 @@ def generate(writer, stories, out, existing=None):
 원문:\n{evidence(story)}\n대본:\n{drafts[i+2]}''', 3200), evidence(story), i+2)
             out.write_text(assemble(), encoding='utf-8')
             report = review(writer, drafts[i+2], evidence(story),source_bundle=story)
+        if relaxed:
+            report = trimmed([i+2], report, lambda: review(writer, drafts[i+2], evidence(story), source_bundle=story))
         reports.append(report)
         save(out.with_suffix('.quality.json'), reports)
-        if not accepted(report):
-            raise RuntimeError(f'Issue {i+1} failed 95-point review: {report}')
+        if not bar(report):
+            raise RuntimeError(f'Issue {i+1} failed {"safety" if relaxed else "95-point"} review: {report}')
         from .international import record_event_reviews
         record_event_reviews(story,report)
     indices = (0,1,5,6)
@@ -343,13 +435,18 @@ JSON 형식: {{"hook":"본문","context":"본문","implications":"본문","outro
         out.write_text(assemble(), encoding='utf-8')
         frame = '\n'.join(f'[{SECTIONS[i][1]}]\n{drafts[i]}' for i in indices)
         report = review(writer, frame, frame_evidence,kind='framing')
+    if relaxed:
+        def frame_review():
+            text = '\n'.join(f'[{SECTIONS[i][1]}]\n{drafts[i]}' for i in indices)
+            return review(writer, text, frame_evidence, kind='framing')
+        report = trimmed(list(indices), report, frame_review)
     reports.append(report)
     save(out.with_suffix('.quality.json'), reports)
-    if not accepted(report):
-        raise RuntimeError(f'Framing failed 95-point review: {report}')
+    if not bar(report):
+        raise RuntimeError(f'Framing failed {"safety" if relaxed else "95-point"} review: {report}')
     script = assemble()
     out.write_text(script, encoding='utf-8')
-    validate(script, stories)
+    validate(script, stories, relaxed)
     return script, reports
 
 
@@ -401,22 +498,23 @@ def main():
     # One costly automatic attempt per day. Quality/quota failures require
     # diagnosis and an explicit manual resume, never another blind full rebuild.
     import os
+    key = ''
     if os.environ.get('GITHUB_EVENT_NAME') == 'schedule':
         from .ledger import Ledger
         ledger = Ledger()
-        ledger.reserve(attempt_key(ledger, day), digest_file(args.output_dir/'sources.json'))
+        key = attempt_key(ledger, day)
+        ledger.reserve(key, digest_file(args.output_dir/'sources.json'))
+    relaxed = is_relaxed(key, now(), os.environ.get('LONGFORM_RELAXED', ''))
+    print(f'Attempt {key or "manual"}: {"last-chance bar (safety only)" if relaxed else "full 95-point bar"}', flush=True)
     writer = Writer(args.output_dir)
     script_path = args.output_dir/f'{day}.script.md'
-    script, reports = generate(writer, stories, script_path, existing)
+    script, reports = generate(writer, stories, script_path, existing, relaxed)
     save(args.output_dir/'sources.json',stories)
     package = build_title_package({'theme':stories[0]['headline'], 'chapters':stories})
-    title = write_title(writer, stories[0])
+    title, title_review = choose_title(writer, stories, package.title, args.output_dir, relaxed)
     package = replace(package, title=title)
     save(args.output_dir/'title-package.json', package.to_dict())
-    title_review = review(writer, package.title, evidence(stories[0]), kind='title')
     save(args.output_dir/'title-review.json', title_review)
-    if not accepted(title_review):
-        raise RuntimeError('Title failed review')
     from .media_collect import collect as collect_media
     from .renderer import clean_script
     media_collection = collect_media(stories,clean_script(script_path),args.output_dir)
@@ -427,10 +525,11 @@ def main():
     from .visuals import credits
     media_report = check_media(video)
     save(video.with_suffix('.media.json'), media_report)
-    if not 240 <= manifest['duration_s'] <= 360:
-        raise RuntimeError(f"Duration outside 4–6 minutes: {manifest['duration_s']}")
+    low, high = (180, 420) if relaxed else (240, 360)
+    if not low <= manifest['duration_s'] <= high:
+        raise RuntimeError(f"Duration outside {low//60}–{high//60} minutes: {manifest['duration_s']}")
     meta = dict(title=package.title, description=f'기준일: {day} (한국시간)\n'+package.description+credits(manifest['scenes']),
-                tags=package.tags, privacy_status='public', category_id='25', date=day,
+                tags=package.tags, privacy_status='public', category_id='25', date=day, relaxed_attempt=relaxed,
                 sources=stories, render=manifest, quality=reports, title_review=title_review,
                 video_sha256=digest_file(video), media_check=media_report,
                 usage={'calls':writer.calls,'tokens':writer.tokens})

@@ -262,26 +262,3 @@ class UnsupportedClaimFindings(unittest.TestCase):
         self.assertIn('source_quote는 빈 문자열', RUBRIC)
         self.assertIn('브리핑 기준일', RUBRIC)                     # the hook's own date is not a date error
         self.assertIn('확인 예고는 사실 주장이 아니므로', RUBRIC)      # "내일은 ~를 확인하겠습니다" is not a factual claim
-
-
-class TitleStep(unittest.TestCase):
-    def ask(self, answer):
-        from longform_system.daily import write_title
-        writer = Mock()
-        writer.ask.return_value = answer
-        story = dict(headline='예산안', sources=[dict(name='연합', published='2026-12-02T00:00:00+09:00', url='https://e.org/1',
-                                                       title='제목', body='본문입니다.', language='ko')])
-        with patch('longform_system.daily.evidence', return_value='근거'):
-            return write_title(writer, story)
-
-    def test_the_model_title_is_cleaned_before_it_is_used(self):
-        self.assertEqual(self.ask('5분 브리핑] 여야, 내년 예산 4조1천억 순증'), '[5분 브리핑] 여야, 내년 예산 4조1천억 순증')
-
-    def test_a_multi_line_answer_is_refused_not_flattened_into_one_line(self):
-        with self.assertRaises(RuntimeError):
-            self.ask('[5분 브리핑] 여야 예산안 처리\n이 제목은 예산안을 다룹니다.')
-
-    def test_a_title_outside_10_to_55_characters_is_refused(self):
-        for answer in ('짧다', '가' * 60):
-            with self.assertRaises(RuntimeError):
-                self.ask(answer)

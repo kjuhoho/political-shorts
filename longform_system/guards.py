@@ -164,12 +164,26 @@ def accepted(report):
     return factual_accepted(report) and report.get('editorial_ok',True) is True
 
 
+def relaxed_accepted(report):
+    """The bar of a last-chance attempt: the text must be safe (no hate speech or defamation); the score, the balance
+    and editorial flags and whatever the reviewer could not pin to a sentence are recorded, not blocking.
+
+    2026-12-10 (owner): "영상 점수가 낮아도 무조건 하루에 2개는 올라가야 해". The shorts' guarantee ladder already
+    lowers the style bar and keeps the safety bar; the longform had only the 95-point bar and published nothing for
+    seven days.
+    """
+    return isinstance(report, dict) and report.get('safety_ok') is True
+
+
 def publication_reviews_ok(meta):
     reports = meta.get('quality')
+    # `relaxed_attempt` is set only by daily.main for an attempt that generate() ran with relaxed=True; a normal
+    # attempt cannot reach this branch because generate() refuses to return reports that are not fully accepted.
+    bar = relaxed_accepted if meta.get('relaxed_attempt') is True else accepted
     return (isinstance(reports, list) and len(reports) == 4
-            and all(isinstance(r, dict) and accepted(r) for r in reports)
+            and all(isinstance(r, dict) and bar(r) for r in reports)
             and isinstance(meta.get('title_review'), dict)
-            and accepted(meta['title_review']))
+            and bar(meta['title_review']))
 
 
 def review(writer, text, sources, kind='script', source_bundle=None):
@@ -177,6 +191,7 @@ def review(writer, text, sources, kind='script', source_bundle=None):
     shown = text if kind == 'title' else labeled(text)
     prompt = (f'기준일: {now():%Y년 %m월 %d일} (한국시간)\n{RUBRIC}\n'
               + ('제목 검수다. 명사형 제목과 브리핑 브랜드 문구를 허용한다. 원문 제목을 그대로 복사할 필요는 없다. '
+                 '물음형·인용형·대비형 제목도 허용한다. 물음은 단정이 아니므로 물음이 원문에 없는 사실을 전제할 때만 지적하라. '
                  '본문용 배경 설명·완결 문장·후속 전망 기준은 적용하지 않는다. 원문 대비 의미 왜곡, 과장, '
                  '명칭 잘림, 혐오, 근거 없는 단정만 평가하라.\n' if kind == 'title' else '') +
               '인용은 차이를 입증하는 짧은 연속 구절(가급적 15~60자)만 복사하라. '
@@ -301,7 +316,7 @@ def validate_claims(body, source_text):
             raise RuntimeError(f'Unsupported year: {year}')
 
 
-def validate(script, stories):
+def validate(script, stories, relaxed=False):
     if blocked(script):
         raise RuntimeError('Blocked topic in script')
     if any(term in script for term in HARMFUL):
@@ -316,8 +331,9 @@ def validate(script, stories):
             raise RuntimeError('Missing source disclosure')
     body = re.sub(r'^##.*$|^\[화면 출처.*$', '', script, flags=re.M).replace('[SHORTS_HOOK]', '')
     words = len(body.split())
-    if not 460 <= words <= 560:
-        raise RuntimeError(f'Script has {words} words, needs 460–560 for natural 5-minute narration')
+    low, high = (380, 620) if relaxed else (460, 560)       # a last-chance script may have lost sentences to the reviewer
+    if not low <= words <= high:
+        raise RuntimeError(f'Script has {words} words, needs {low}–{high} for natural 5-minute narration')
     source_text = ' '.join(s['body'] for story in stories for s in story['sources']) + now().strftime('%Y년 %m월 %d일')
     validate_claims(body, source_text)
     today = now()
