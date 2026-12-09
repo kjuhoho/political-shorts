@@ -48,8 +48,15 @@ class SecondAttempt(unittest.TestCase):
         self.assertEqual((skip, resume), (False, ''))
         self.assertIn('fresh', reason)
 
-    def test_only_one_second_attempt_per_day(self):
-        self.assertTrue(gate(rows=self.ROWS + ('retry-' + TODAY,), runs=[run(11, 'failure')])[0])
+    def test_a_third_attempt_continues_the_newest_failed_run(self):
+        rows = self.ROWS + ('retry-' + TODAY,)
+        skip, resume, reason = gate(rows=rows, runs=[run(12, 'failure', '2026-12-03T09:25:00Z'), run(11, 'failure')])
+        self.assertEqual((skip, resume), (False, '12'))
+        self.assertIn('attempt 3', reason)
+
+    def test_the_day_closes_after_three_attempts(self):
+        rows = self.ROWS + ('retry-' + TODAY, 'retry2-' + TODAY)
+        self.assertTrue(gate(rows=rows, runs=[run(11, 'failure')])[0])
 
     def test_an_earlier_run_that_finished_without_failing_is_not_retried(self):
         # published=false / artifact-only runs end green with no upload; running again would spend the same tokens
@@ -87,6 +94,21 @@ class AttemptKey(unittest.TestCase):
 
     def test_the_second_attempt_reserves_retry_so_it_does_not_collide_with_the_first(self):
         self.assertEqual(attempt_key(self.ledger(('generation-' + TODAY,)), TODAY), 'retry-' + TODAY)
+
+    def test_the_third_attempt_reserves_retry2_and_a_fourth_has_nothing_to_reserve(self):
+        rows = ('generation-' + TODAY, 'retry-' + TODAY)
+        self.assertEqual(attempt_key(self.ledger(rows), TODAY), 'retry2-' + TODAY)
+        with self.assertRaises(RuntimeError):
+            attempt_key(self.ledger(rows + ('retry2-' + TODAY,)), TODAY)
+
+    def test_the_keys_match_what_the_gate_counts(self):
+        from longform_system.gate import ATTEMPTS
+        ledger = self.ledger(())
+        keys = []
+        for prefix in ATTEMPTS:
+            keys.append(attempt_key(ledger, TODAY))
+            ledger.get.side_effect = lambda key, taken=tuple(keys): ({}, 'sha') if key in taken else None
+        self.assertEqual(keys, [prefix + TODAY for prefix in ATTEMPTS])
 
 
 if __name__ == '__main__':

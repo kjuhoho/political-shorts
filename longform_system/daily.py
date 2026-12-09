@@ -10,7 +10,7 @@ from .llm import Writer
 from .guards import (validate, validate_claims, review, accepted, unsupported_dates, scrub_dates,
                      describe_dates)
 from .renderer import render
-from .title_system import build_title_package
+from .title_system import build_title_package, clean_title
 from .ledger import digest_file
 from .media_check import check as check_media
 from .editorial import GENERATION_ORDER, direction
@@ -26,13 +26,28 @@ def save(path, value):
 
 
 def attempt_key(ledger, day):
-    """Reservation key for a scheduled generation attempt.
+    """Reservation key for a scheduled attempt: the first unused of generation-, retry-, retry2- (see gate.py).
 
-    The first attempt of a KST day reserves generation-<day>. When it failed, the workflow gate allows exactly one
-    automatic second attempt, which reserves retry-<day>; a third cannot reserve (the ledger refuses a duplicate), so
-    a day costs at most two full generations of Groq tokens.
+    The workflow gate lets a later slot run only after a failed run, and a continuation reuses the cached reviews,
+    so a day stays inside the Groq allowance. When all three keys exist there is nothing left to reserve.
     """
-    return 'retry-'+day if ledger.get('generation-'+day) else 'generation-'+day
+    from .gate import ATTEMPTS
+    for prefix in ATTEMPTS:
+        if not ledger.get(prefix+day):
+            return prefix+day
+    raise RuntimeError(f'All daily attempts for {day} are already used')
+
+
+def write_title(writer, story):
+    """The one-line title. A multi-line answer is refused before cleaning, which would flatten it into one line."""
+    raw = writer.ask('아래 기사 근거로 오늘의엔터 정치 브리핑 제목 하나만 작성. '
+                     '55자 이하, 쉬운 한글, 선정적 표현 금지. 핵심 기관·정책 명칭을 중간에서 자르지 마라. '
+                     '5분 브리핑이라는 형식을 자연스럽게 표시해도 된다. 제목 이외 출력 금지.\n'
+                     + evidence(story), 1200).strip()
+    title = clean_title(raw)
+    if not 10 <= len(title) <= 55 or '\n' in raw:
+        raise RuntimeError('Generated title length/format invalid')
+    return title
 
 
 def generate(writer, stories, out, existing=None):
@@ -194,6 +209,9 @@ def generate(writer, stories, out, existing=None):
 {json.dumps(report,ensure_ascii=False)}
 지적을 전부 수정하라. 원문에 없는 확정적 인과관계·전망·반론을 없애고, 불확실한 사실은
 누구의 추정인지 귀속해라. 기관명은 원문 그대로 쓰고 유엔사와 유엔 사무국을 혼동하지 마라.
+고칠 곳은 지적된 문장(findings의 script_quote)이다. 지적되지 않은 문장은 그대로 둬라.
+원문에 근거가 없는 문장은 삭제하거나 원문이 밝힌 사실로 바꿔라. 새 이유·전망·날짜·발언·입장을 보태지 마라.
+분량이 모자라면 확인된 사실을 더 쉬운 말로 풀어라(그 문장이 물음·설명·답 역할이면 역할은 남겨라).
 기사 발행일과 사건 발생일을 구분. 예정인 연설을 이미 완료했다고 쓰지 마라.
 자료에서 확인되는 날짜: {describe_dates(evidence(story))}. 'N월 N일'은 이 목록의 날짜만 쓰고 브리핑 기준일을 사건일로 쓰지 마라.
 약 {len(drafts[i+2].split())}어절의 내레이션 본문만 반환.
@@ -305,12 +323,7 @@ def main():
     script, reports = generate(writer, stories, script_path, existing)
     save(args.output_dir/'sources.json',stories)
     package = build_title_package({'theme':stories[0]['headline'], 'chapters':stories})
-    title = writer.ask('아래 기사 근거로 오늘의엔터 정치 브리핑 제목 하나만 작성. '
-                       '55자 이하, 쉬운 한글, 선정적 표현 금지. 핵심 기관·정책 명칭을 중간에서 자르지 마라. '
-                       '5분 브리핑이라는 형식을 자연스럽게 표시해도 된다. 제목 이외 출력 금지.\n'
-                       + evidence(stories[0]), 1200).strip().strip('"')
-    if not 10 <= len(title) <= 55 or '\n' in title:
-        raise RuntimeError('Generated title length/format invalid')
+    title = write_title(writer, stories[0])
     package = replace(package, title=title)
     save(args.output_dir/'title-package.json', package.to_dict())
     title_review = review(writer, package.title, evidence(stories[0]), kind='title')

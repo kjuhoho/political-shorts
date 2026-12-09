@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
-from longform_system.guards import (accepted, grounded, ground_quote, review, publication_reviews_ok,
+from longform_system.guards import (accepted, grounded, ground_quote, review, publication_reviews_ok, grounding_errors, RUBRIC,
                                     source_dates, unsupported_dates, scrub_dates, describe_dates)
 from longform_system.ledger import Ledger
 from longform_system.renderer import clean_script
@@ -211,3 +211,77 @@ class PublicationGuards(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class UnsupportedClaimFindings(unittest.TestCase):
+    """2026-12-03..08: the commonest real finding ("the script says X, the article says nothing like it") has no
+    article sentence to quote. It was rejected as ungrounded, twice, and the attempt was abandoned."""
+
+    SCRIPT = '정부는 내일 추가 발표를 하겠다고 밝혔습니다. 국회는 예산안을 심사했습니다.'
+    SOURCE = '국회는 예산안을 심사했다. 여야는 공방을 벌였다. 정부는 입장을 내지 않았다.'
+
+    def report(self, script_quote='정부는 내일 추가 발표를 하겠다고 밝혔습니다.', source_quote=''):
+        return dict(score=60, facts_ok=False, dates_ok=True, balance_ok=True, safety_ok=True, issues=['x'],
+                    findings=[dict(script_quote=script_quote, source_quote=source_quote, reason='원문에 없는 예고')])
+
+    def test_a_finding_with_no_source_quote_is_grounded_when_the_script_quote_is_literal(self):
+        self.assertEqual(grounding_errors(self.report(), self.SCRIPT, self.SOURCE), [])
+        self.assertEqual(grounding_errors(self.report(source_quote=None), self.SCRIPT, self.SOURCE), [])
+
+    def test_the_script_quote_must_still_be_literal(self):
+        errors = grounding_errors(self.report(script_quote='대본에 없는 문장입니다.'), self.SCRIPT, self.SOURCE)
+        self.assertEqual(len(errors), 1)
+        self.assertIn('script_quote', errors[0])
+
+    def test_a_made_up_source_quote_is_still_rejected(self):
+        errors = grounding_errors(self.report(source_quote='원문에 없는 구절입니다.'), self.SCRIPT, self.SOURCE)
+        self.assertEqual(len(errors), 1)
+        self.assertIn('source_quote', errors[0])
+
+    def test_a_source_quote_joined_by_an_ellipsis_counts_when_every_piece_is_literal(self):
+        joined = '국회는 예산안을 심사했다. … 정부는 입장을 내지 않았다.'
+        self.assertEqual(grounding_errors(self.report(source_quote=joined), self.SCRIPT, self.SOURCE), [])
+        invented = '국회는 예산안을 심사했다. … 지어낸 구절입니다'
+        self.assertTrue(grounding_errors(self.report(source_quote=invented), self.SCRIPT, self.SOURCE))
+
+    def test_a_failing_review_without_any_finding_is_still_rejected(self):
+        report = dict(self.report(), findings=[])
+        self.assertTrue(grounding_errors(report, self.SCRIPT, self.SOURCE))
+
+    def test_the_review_goes_on_to_repair_instead_of_giving_up(self):
+        writer = Mock()
+        writer.json.return_value = dict(self.report(), editorial=dict(
+            question_sentence=1, explanation_sentence=2, payoff_sentence=2, source_quote='',
+            question_answered=True, adds_understanding=True, non_repetitive=True, reason='x'))
+        result = review(writer, self.SCRIPT, self.SOURCE)
+        self.assertEqual(writer.json.call_count, 1)
+        self.assertEqual(result['findings'][0]['source_quote'], '')
+        self.assertFalse(accepted(result))                        # the claim itself still blocks the script
+
+    def test_the_rubric_tells_the_reviewer_how_to_report_it_and_what_is_not_an_error(self):
+        self.assertIn('source_quote는 빈 문자열', RUBRIC)
+        self.assertIn('브리핑 기준일', RUBRIC)                     # the hook's own date is not a date error
+        self.assertIn('확인 예고는 사실 주장이 아니므로', RUBRIC)      # "내일은 ~를 확인하겠습니다" is not a factual claim
+
+
+class TitleStep(unittest.TestCase):
+    def ask(self, answer):
+        from longform_system.daily import write_title
+        writer = Mock()
+        writer.ask.return_value = answer
+        story = dict(headline='예산안', sources=[dict(name='연합', published='2026-12-02T00:00:00+09:00', url='https://e.org/1',
+                                                       title='제목', body='본문입니다.', language='ko')])
+        with patch('longform_system.daily.evidence', return_value='근거'):
+            return write_title(writer, story)
+
+    def test_the_model_title_is_cleaned_before_it_is_used(self):
+        self.assertEqual(self.ask('5분 브리핑] 여야, 내년 예산 4조1천억 순증'), '[5분 브리핑] 여야, 내년 예산 4조1천억 순증')
+
+    def test_a_multi_line_answer_is_refused_not_flattened_into_one_line(self):
+        with self.assertRaises(RuntimeError):
+            self.ask('[5분 브리핑] 여야 예산안 처리\n이 제목은 예산안을 다룹니다.')
+
+    def test_a_title_outside_10_to_55_characters_is_refused(self):
+        for answer in ('짧다', '가' * 60):
+            with self.assertRaises(RuntimeError):
+                self.ask(answer)

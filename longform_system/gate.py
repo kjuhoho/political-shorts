@@ -2,11 +2,13 @@
 
 Standard library only: the workflow runs this before it installs anything, with the runner's own python3.
 
-A KST day costs at most two full generations of Groq tokens:
+A KST day gets at most three attempts (ATTEMPTS):
   1. the first scheduled slot reserves generation-<day>;
-  2. if that run FAILED, the next slot continues from its draft (or starts fresh when it left none) and reserves
-     retry-<day>;
-  3. a third attempt cannot reserve, so the day is closed.
+  2. after a FAILED run the next slot continues from its draft (or starts fresh when it left none) and reserves
+     retry-<day>; after another failure the one after that reserves retry2-<day>;
+  3. a fourth attempt cannot reserve, so the day is closed.
+Only the first attempt writes a whole script; a continuation reuses the cached reviews and repairs just what failed,
+which costs a fraction of the tokens, so three attempts stay inside the daily Groq allowance.
 An earlier run that finished without failing (for example one that built an artifact only) is not retried: that is a
 configuration question, not a transient failure, and another run would spend tokens for the same result.
 """
@@ -18,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 
 KST = timezone(timedelta(hours=9))
 WORKFLOW = 'daily-longform.yml'
+ATTEMPTS = ('generation-', 'retry-', 'retry2-')      # ledger key prefixes, in the order they are used
 
 
 def kst_day(created_at):
@@ -37,17 +40,18 @@ def decide(event, today, last_success, exists, runs, has_draft_artifact):
         return False, '', 'manual run'
     if last_success == today:
         return True, '', f'last_success_date is already {today}'
-    if not exists('generation-' + today):
+    used = [prefix for prefix in ATTEMPTS if exists(prefix + today)]
+    if not used:
         return False, '', 'first attempt of the day'
-    if exists('retry-' + today):
-        return True, '', f'both daily attempts used for {today}'
+    if len(used) >= len(ATTEMPTS):
+        return True, '', f'all {len(ATTEMPTS)} daily attempts used for {today}'
     failed = [run for run in runs if run.get('conclusion') != 'success' and kst_day(run['createdAt']) == today]
     if not failed:
         return True, '', f'the earlier attempt of {today} did not fail, so there is nothing to retry'
     run_id = str(failed[0]['databaseId'])
     if has_draft_artifact(run_id):
-        return False, run_id, f'second attempt, continuing the draft of failed run {run_id}'
-    return False, '', f'second attempt, failed run {run_id} left no artifact so it starts fresh'
+        return False, run_id, f'attempt {len(used) + 1}, continuing the draft of failed run {run_id}'
+    return False, '', f'attempt {len(used) + 1}, failed run {run_id} left no artifact so it starts fresh'
 
 
 def gh(*args):

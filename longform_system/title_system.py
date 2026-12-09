@@ -36,6 +36,37 @@ class TitlePackage:
         return asdict(self)
 
 
+def _balance(text: str, opener: str, closer: str, restore: bool) -> str:
+    stack, stray = [], None
+    for index, char in enumerate(text):
+        if char == opener:
+            stack.append(index)
+        elif char == closer:
+            if stack:
+                stack.pop()
+            elif stray is None:
+                stray = index
+    if stray is not None:
+        if restore and stray <= 20:
+            return _balance(opener + text, opener, closer, restore)
+        return _balance(text[:stray] + text[stray + 1:], opener, closer, restore)
+    for index in reversed(stack):
+        text = text[:index] + text[index + 1:]
+    return text
+
+
+def clean_title(title: str) -> str:
+    """A model-written one-line title with quote/markdown debris removed and its brackets balanced.
+
+    2026-12-02: the live title read "5분 브리핑] 여야, ..." (a closing bracket with no opener). Nothing checked it.
+    A stray "]" near the start gets its "[" back; any other unmatched bracket is dropped.
+    """
+    text = re.sub(r"\s+", " ", str(title or "")).strip().strip("\"'`“”‘’*#").strip()
+    text = _balance(text, "[", "]", True)
+    text = _balance(text, "(", ")", False)
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def _clean(text: str) -> str:
     text = re.sub(r"\s+", " ", str(text or "")).strip(" ·|-—")
     return text.replace('"', "").replace("'", "")

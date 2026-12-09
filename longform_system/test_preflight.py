@@ -218,3 +218,9 @@ class FramingLengthTests(unittest.TestCase):
         self.assertIn('보강합니다.', framing_texts[0])                    # lengthened before the one framing review
         for prompt in (prompt for prompt in asked if '분량만 조절하라' in prompt):
             self.assertTrue(any(f"'{label}' 대본" in prompt for label in FramingLengthTests.FRAMING), prompt[:80])
+        # the issue repair edits only the sentences the reviewer named and may not add reasons, forecasts or positions
+        repairs = [prompt for prompt in asked if '지적을 전부 수정하라' in prompt]
+        self.assertEqual(len(repairs), 1)
+        self.assertIn('지적되지 않은 문장은 그대로 둬라', repairs[0])
+        self.assertIn('삭제하거나 원문이 밝힌 사실로 바꿔라', repairs[0])
+        self.assertIn('새 이유·전망·날짜·발언·입장을 보태지 마라', repairs[0])

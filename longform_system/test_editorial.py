@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
-from .editorial import audit, GENERATION_ORDER, sentences, labeled, asking
+from .editorial import audit, GENERATION_ORDER, sentences, labeled, asking, direction
 from .guards import accepted,review
 from .daily import generate,SECTIONS
 from .test_visuals import stories
@@ -203,3 +203,28 @@ class SentenceSelection(unittest.TestCase):
         for n in (1, 2, 3):
             self.assertIn(f'[이슈 {n}] 설명합니다.', framing)
         self.assertNotIn('전체 원문 검수를 통과한', seen[0][1])        # the issue reviews keep the plain article text
+
+
+class NoInventedExplanations(unittest.TestCase):
+    """2026-12-03..08: the contract asked for a '왜냐하면' sentence, and the model supplied causes, effects and
+    predictions the article never stated; the factual review rejected every one of them."""
+
+    def test_the_explanation_may_only_rest_on_what_the_source_says(self):
+        for index in (2, 3, 4):
+            text = direction(index)
+            self.assertNotIn("'왜냐하면'", text)
+            self.assertIn('원문이 밝힌 이유', text)
+            self.assertIn('짐작해 쓰지', text)
+            self.assertIn('전망·영향 단정 금지', text)
+            self.assertIn('예고를 하지 마라', text)
+
+    def test_every_section_is_told_not_to_add_interpretation(self):
+        for index in range(7):
+            text = direction(index)
+            self.assertIn('해석을', text)
+            self.assertIn('귀속', text)
+
+    def test_the_implications_section_does_not_invent_a_next_step(self):
+        text = direction(5)
+        self.assertIn('원문이 아직 정해지지 않았다고 밝힌', text)
+        self.assertIn('짐작해 보태지 마라', text)

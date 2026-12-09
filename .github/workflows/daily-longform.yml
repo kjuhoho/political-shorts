@@ -1,11 +1,15 @@
 name: daily political longform
 
 on:
-  # The first slot builds; if its run failed, the next slot continues from its draft once (retry-<day>), see gate.py.
+  # The first slot builds; after a failed run the next slot continues from its draft (retry-, retry2-), see gate.py.
+  # GitHub starts scheduled runs anywhere from minutes to ~20 hours late (11/28-12/08: runs that were due at 15:20 KST
+  # started between 15:30 and 05:50 the next morning), and several slots set close together arrive together. Slots
+  # three hours apart, from noon KST, give each retry its own chance inside the same Korean day.
   schedule:
+    - cron: "20 3 * * *"
     - cron: "20 6 * * *"
-    - cron: "50 6 * * *"
-    - cron: "20 7 * * *"
+    - cron: "20 9 * * *"
+    - cron: "20 12 * * *"
   workflow_dispatch:
     inputs:
       publish:

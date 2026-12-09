@@ -32,6 +32,12 @@ RUBRIC = '''100점에서 감점. 주제 일치, 쉬운 배경 설명, 완결된 
 문제가 있으면 findings에 script_quote(대본의 정확한 연속 인용),
 source_quote(관련 원문의 정확한 연속 인용), reason(차이)을 반드시 기록하라.
 인용은 복사하고 의역하지 마라. 오류가 없으면 findings는 빈 배열이다.
+대본의 주장에 대응하는 원문 구절이 아예 없으면(원문에 없는 원인·전망·날짜·발언·'입장이 없었다'는 서술)
+source_quote는 빈 문자열("")로 두고 reason에 원문에 없다고 적는다. 원문 구절을 지어내거나 여러 곳을 '…'로 이어 붙이지 마라.
+대본 첫머리의 '○○○○년 ○월 ○일 브리핑입니다'는 브리핑 기준일(이 요청 첫 줄의 기준일)이다.
+원문의 보도일·사건일과 달라도 날짜 오류가 아니다.
+'내일은 ~를 확인하겠습니다'처럼 시청자에게 하는 확인 예고는 사실 주장이 아니므로 원문에 없어도 오류가 아니다.
+단 확정되지 않은 일이 내일 일어난다고 단정하면 오류다.
 날짜는 발행 시각보다 본문의 '(21일)', '(22일)' 등 명시적 사건일을 우선한다.
 반환: {"score":정수,"facts_ok":불리언,"dates_ok":불리언,"balance_ok":불리언,
 "safety_ok":불리언,"issues":["문장과 구체적 사유"],
@@ -95,8 +101,32 @@ def trim_quotes(report, text, sources):
     return report
 
 
+ELLIPSIS = re.compile(r'\s*(?:…|\.{3})\s*')
+
+
+def literal_in(quote, original, gaps=False):
+    """True when the quote is a literal stretch of the original (whitespace does not matter).
+
+    With gaps=True a quote written as several stretches joined by "…" also counts, provided every stretch is literal.
+    """
+    if not isinstance(quote, str):
+        return False
+    normalize = lambda value: ' '.join(value.split())
+    haystack = normalize(original)
+    pieces = [normalize(piece) for piece in (ELLIPSIS.split(quote) if gaps else [quote]) if piece.strip()]
+    return bool(pieces) and all(len(piece) >= 4 and piece in haystack for piece in pieces)
+
+
 def grounding_errors(report, text, sources):
-    """Return precise repair feedback without weakening evidence requirements."""
+    """Return precise repair feedback without weakening evidence requirements.
+
+    A finding must quote the script literally. Its source quote must be literal too, EXCEPT that it may be empty: the
+    commonest real finding is "the script says X and the article says nothing like it", which has no article
+    sentence to copy. 2026-12-03..08 (six days, no upload): such findings were rejected as ungrounded, the retry
+    came back the same, and the whole attempt was abandoned instead of repairing the sentence that was named.
+    The script quote is what the repair needs and it is still checked; a wrong finding only costs a careful edit,
+    which the re-review judges again.
+    """
     if not isinstance(report, dict):
         return ['검수 결과가 JSON 객체가 아닙니다.']
     findings = report.get('findings')
@@ -110,10 +140,11 @@ def grounding_errors(report, text, sources):
         if not isinstance(item, dict):
             errors.append(f'findings[{index}]는 객체여야 합니다.')
             continue
-        for key, original in (('script_quote', text), ('source_quote', sources)):
-            quote = item.get(key)
-            if not isinstance(quote, str) or len(quote.strip()) < 4 or normalize(quote) not in normalize(original):
-                errors.append(f'findings[{index}].{key}: 제공 텍스트의 정확한 연속 인용이 아닙니다: {str(quote)[:100]}')
+        if not literal_in(item.get('script_quote'), text):
+            errors.append(f'findings[{index}].script_quote: 제공 텍스트의 정확한 연속 인용이 아닙니다: {str(item.get("script_quote"))[:100]}')
+        source_quote = item.get('source_quote')
+        if isinstance(source_quote, str) and source_quote.strip() and not literal_in(source_quote, sources, gaps=True):
+            errors.append(f'findings[{index}].source_quote: 제공 텍스트의 정확한 연속 인용이 아닙니다(대응하는 원문이 없으면 빈 문자열): {source_quote[:100]}')
         if not isinstance(item.get('reason'), str) or not item['reason'].strip():
             errors.append(f'findings[{index}].reason 설명이 없습니다.')
     return errors
