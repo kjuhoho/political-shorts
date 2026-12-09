@@ -13,7 +13,7 @@ from .renderer import render
 from .title_system import build_title_package, clean_title
 from .ledger import digest_file
 from .media_check import check as check_media
-from .editorial import GENERATION_ORDER, direction
+from .editorial import GENERATION_ORDER, direction, sentences, unlabeled
 
 SECTIONS = [('0:00–0:20','훅',34), ('0:20–0:50','맥락',51),
             ('0:50–1:45','핵심 1',93), ('1:45–2:40','핵심 2',93),
@@ -48,6 +48,72 @@ def write_title(writer, story):
     if not 10 <= len(title) <= 55 or '\n' in raw:
         raise RuntimeError('Generated title length/format invalid')
     return title
+
+
+def flagged_sentences(sentence_list, report):
+    """{1-based sentence number: [reasons]} for every sentence a finding's script_quote points at."""
+    found = {}
+    findings = report.get('findings') if isinstance(report, dict) and isinstance(report.get('findings'), list) else []
+    for finding in findings:
+        if not isinstance(finding, dict):
+            continue
+        quote = ' '.join(unlabeled(finding.get('script_quote') or '').split())
+        if len(quote) < 4:
+            continue
+        for number, sentence in enumerate(sentence_list, 1):
+            flat = ' '.join(sentence.split())
+            if quote in flat or flat in quote:           # the quote is part of the sentence, or spans it whole
+                found.setdefault(number, []).append(str(finding.get('reason') or '').strip())
+    return found
+
+
+def surgical_repair(writer, parts, report, source, date, rules):
+    """Rewrite ONLY the sentences the reviewer named; every other sentence is kept word for word.
+
+    Returns the new parts (a list shaped like `parts`), or None when the caller should rewrite the whole text:
+    no sentence could be pinned down, too much is wrong for a patch, or the answer was not usable.
+
+    2026-12-09: a whole-section repair fixed the one named sentence and wrote two new unsupported ones (a score of
+    90 became 85). The reviewer's finding names a sentence, so the repair changes that sentence and nothing else.
+    """
+    groups = [sentences(part) for part in parts]
+    everything = [sentence for group in groups for sentence in group]
+    named = flagged_sentences(everything, report)
+    if not named or len(named) > max(6, len(everything) // 2):
+        return None
+    item = report.get('editorial') if isinstance(report.get('editorial'), dict) else {}
+    roles = {}
+    for label, key in (('물음', 'question_sentence'), ('설명', 'explanation_sentence'), ('답', 'payoff_sentence')):
+        if type(item.get(key)) is int and item[key] in named:
+            roles[item[key]] = label
+    listing = '\n'.join(f"[{n}] {sentence}{'  ← 다시 쓸 문장' if n in named else ''}" for n, sentence in enumerate(everything, 1))
+    why = '\n'.join(f"[{n}] " + ' / '.join(reason for reason in reasons if reason) for n, reasons in sorted(named.items()))
+    protected = ', '.join(f'[{n}]={label}' for n, label in sorted(roles.items())) or '없음'
+    answer = writer.json(f'''기준일 {date}. 아래 대본은 원문과 대조한 검수에서 일부 문장이 지적됐다.
+'← 다시 쓸 문장'이 붙은 문장만 새로 쓰고, 나머지 문장은 한 글자도 바꾸지 마라.
+지적 사유:\n{why}
+규칙: 새 문장은 아래 원문에 적힌 사실만으로 쓴다. 원문에 없는 이유·효과·의도·전망·평가·날짜·발언·입장을 보태지 마라.
+지적된 문장 하나를 문장 하나로 바꾼다. 원문에 근거가 없어 쓸 수 없으면 빈 문자열 ""로 삭제한다.
+다만 역할 문장({protected})은 삭제하지 말고 같은 역할로 원문 사실만 써서 다시 쓴다.
+'정리하면' 문장은 앞 문장에서 확인된 사실만 되풀이한다(전망·평가 금지).
+{rules}
+JSON 형식: {{"문장 번호": "새 문장"}} (다시 쓸 문장 번호만 포함)
+원문:\n{source}
+대본:\n{listing}''', 1500)
+    replacements = {}
+    for number in named:
+        value = answer.get(str(number)) if isinstance(answer, dict) else None
+        if not isinstance(value, str) or (not value.strip() and number in roles):
+            return None
+        replacements[number] = value.strip()
+    rebuilt, number = [], 0
+    for group in groups:
+        kept = []
+        for sentence in group:
+            number += 1
+            kept.append(replacements.get(number, sentence))
+        rebuilt.append(' '.join(sentence for sentence in kept if sentence))
+    return rebuilt
 
 
 def generate(writer, stories, out, existing=None):
@@ -205,7 +271,8 @@ def generate(writer, stories, out, existing=None):
         report = review(writer, drafts[i+2], evidence(story),source_bundle=story)
         save(out.with_suffix(f'.issue-{i+1}-initial.json'), report)
         if not accepted(report):
-            drafts[i+2] = scrubbed(writer.ask(f'''기준일 {date}. 원문과 대조한 편집 검수에서 아래 오류가 발견됐다.
+            patched = surgical_repair(writer, [drafts[i+2]], report, evidence(story), date, direction(i+2))
+            drafts[i+2] = scrubbed(patched[0], evidence(story), i+2) if patched else scrubbed(writer.ask(f'''기준일 {date}. 원문과 대조한 편집 검수에서 아래 오류가 발견됐다.
 {json.dumps(report,ensure_ascii=False)}
 지적을 전부 수정하라. 원문에 없는 확정적 인과관계·전망·반론을 없애고, 불확실한 사실은
 누구의 추정인지 귀속해라. 기관명은 원문 그대로 쓰고 유엔사와 유엔 사무국을 혼동하지 마라.
@@ -238,7 +305,8 @@ def generate(writer, stories, out, existing=None):
     report = review(writer, frame, frame_evidence,kind='framing')
     save(out.with_suffix('.framing-initial.json'), report)
     if not accepted(report):
-        fixed = writer.json(f'''기준일 {date}. 아래 검수 오류를 원문에 근거해서 모두 수정하라.
+        patched = surgical_repair(writer, [drafts[i] for i in indices], report, frame_evidence, date, direction(0))
+        fixed = None if patched else writer.json(f'''기준일 {date}. 아래 검수 오류를 원문에 근거해서 모두 수정하라.
 {json.dumps(report,ensure_ascii=False)}
 기관명·사건 발생일 정확성, 주장 귀속, 아직 예정인 일의 시제를 확인.
 훅에 기준일 유지. 요약에는 반드시 서로 다른 세 이슈 모두 포함.
@@ -248,7 +316,10 @@ def generate(writer, stories, out, existing=None):
 요약은 도입에서 던진 물음의 답을 빠짐없이 전달하라.
 JSON 형식: {{"hook":"본문","context":"본문","implications":"본문","outro":"본문"}}
 원문:\n{frame_evidence}\n대본:\n{frame}''', 3200)
-        for i,key in zip(indices,('hook','context','implications','outro')):
+        for k,(i,key) in enumerate(zip(indices,('hook','context','implications','outro'))):
+            if patched:
+                drafts[i] = patched[k]
+                continue
             if not isinstance(fixed.get(key),str) or not fixed[key].strip():
                 raise RuntimeError('Invalid framing revision')
             drafts[i] = fixed[key].strip()
