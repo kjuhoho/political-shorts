@@ -25,6 +25,18 @@ def save(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding='utf-8')
 
 
+def narration(text):
+    """Narration as plain text: no markdown emphasis, heading lines or backticks, one space between words.
+
+    2026-12-09: a rewrite came back with the question and the closing line wrapped in **bold**. The sentence no
+    longer ended in "?", so the reviewer found no question in the issue (editorial_ok False) although every fact
+    check had passed. The same asterisks would have been read aloud and printed on the video.
+    """
+    text = re.sub(r'(\*\*|__)(.+?)\1', r'\2', str(text), flags=re.S)
+    text = re.sub(r'^#+.*\n?', '', text, flags=re.M).replace('**', '').replace('`', '')
+    return re.sub(r'[ \t]+', ' ', text).strip()
+
+
 def attempt_key(ledger, day):
     """Reservation key for a scheduled attempt: the first unused of generation-, retry-, retry2- (see gate.py).
 
@@ -105,7 +117,7 @@ JSON 형식: {{"문장 번호": "새 문장"}} (다시 쓸 문장 번호만 포�
         value = answer.get(str(number)) if isinstance(answer, dict) else None
         if not isinstance(value, str) or (not value.strip() and number in roles):
             return None
-        replacements[number] = value.strip()
+        replacements[number] = narration(value)
     rebuilt, number = [], 0
     for group in groups:
         kept = []
@@ -127,7 +139,7 @@ def generate(writer, stories, out, existing=None):
         the events, and the reviewer caught it once. A wrong date is dropped (never replaced by a guess) and
         recorded in <script>.dates.json.
         """
-        cleaned, dropped = scrub_dates(text, source)
+        cleaned, dropped = scrub_dates(narration(text), source)
         if dropped:
             dates_dropped.append(dict(section=SECTIONS[index][1], dropped=dropped, supported=describe_dates(source)))
             save(out.with_suffix('.dates.json'), dates_dropped)
@@ -140,6 +152,7 @@ def generate(writer, stories, out, existing=None):
                 raise RuntimeError(f"Unsupported date: {', '.join(left)} (원문으로 확인되는 날짜: "
                                    f"{describe_dates(source)}. 브리핑 기준일은 사건일이 아니다)")
     def checked(text, index):
+        text = narration(text)
         selected = [stories[index-2]] if 2 <= index <= 4 else stories
         source = '\n'.join(evidence(s, budget=1600 if len(selected)>1 else 4000) for s in selected)
         if 2 <= index <= 4:
@@ -216,7 +229,7 @@ def generate(writer, stories, out, existing=None):
         if 2 <= index <= 4 and any(drafts[2:index]):
             prompt += '\n앞 이슈에서 이미 설명한 내용(사실 근거가 아닌 중복 방지용):\n'+'\n'.join(drafts[2:index])[:900]
         text = writer.ask(prompt, 3200)
-        text = re.sub(r'^#+.*\n?', '', text, flags=re.M).strip().strip('`')
+        text = narration(text)
         drafts[index] = checked(text, index)
         out.with_suffix('.draft.md').write_text('\n\n'.join(drafts), encoding='utf-8')
         print(f'Section {label}: {len(text.split())} words', flush=True)
@@ -250,7 +263,10 @@ def generate(writer, stories, out, existing=None):
                 drafts[i] = checked(revised, i)
                 changed = True
         return changed
-    fit_length()
+    # A resumed draft's issue sections were already reviewed and repaired (and may be shorter for it). Lengthening them
+    # now would add unreviewed claims, so only the framing sections may change here; 2026-12-09: the rewrite of a
+    # repaired issue came back with new sentences and a markdown-bold question.
+    fit_length((0, 1, 5, 6) if existing else range(7))
     def assemble():
         parts = []
         for i, ((stamp,label,_), body) in enumerate(zip(SECTIONS,drafts)):
@@ -318,11 +334,11 @@ JSON 형식: {{"hook":"본문","context":"본문","implications":"본문","outro
 원문:\n{frame_evidence}\n대본:\n{frame}''', 3200)
         for k,(i,key) in enumerate(zip(indices,('hook','context','implications','outro'))):
             if patched:
-                drafts[i] = patched[k]
+                drafts[i] = patched[k]                           # surgical_repair already returns plain narration
                 continue
             if not isinstance(fixed.get(key),str) or not fixed[key].strip():
                 raise RuntimeError('Invalid framing revision')
-            drafts[i] = fixed[key].strip()
+            drafts[i] = narration(fixed[key])
         fit_length(indices)
         out.write_text(assemble(), encoding='utf-8')
         frame = '\n'.join(f'[{SECTIONS[i][1]}]\n{drafts[i]}' for i in indices)
