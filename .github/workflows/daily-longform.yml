@@ -20,6 +20,11 @@ on:
         description: 'Optional same-day run whose draft should be repaired and re-reviewed'
         type: string
         default: ''
+      format:
+        description: 'Video format: auto (two-readings on odd days), brief (5-minute briefing) or viewpoints (progressive vs conservative coverage)'
+        type: choice
+        options: [auto, brief, viewpoints]
+        default: auto
       relaxed:
         description: 'Last-chance bar: publish whatever the style score as long as the text is safe'
         type: boolean
@@ -80,6 +85,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RESUME_RUN: ${{ inputs.resume_run || steps.gate.outputs.resume_run }}
           LONGFORM_RELAXED: ${{ inputs.relaxed }}
+          LONGFORM_FORMAT: ${{ inputs.format }}
           LONGFORM_TTS_PROVIDER: ${{ vars.LONGFORM_TTS_PROVIDER }}
           LONGFORM_FISH_API_KEY: ${{ secrets.LONGFORM_FISH_API_KEY }}
           LONGFORM_FISH_VOICE_ID: ${{ secrets.LONGFORM_FISH_VOICE_ID }}

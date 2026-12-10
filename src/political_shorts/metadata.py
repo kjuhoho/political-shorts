@@ -14,6 +14,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from .config import Settings, settings
+from .longform_link import link_lines as longform_link_lines
 from .textutil import clean_text, truncate
 
 BASE_TAGS = ["정치뉴스", "뉴스요약", "오늘의정치", "국회", "시사", "이슈정리", "shorts", "정치"]
@@ -116,6 +117,10 @@ def build_metadata(
     lines.append(headline)
     lines.append(f"{now.year}년 {date_str} 정치 이슈를 통신·진보·보수 매체를 종합해, "
                  "정치를 잘 모르는 분도 이해하도록 쉽게 풀어 설명합니다.")
+    link = longform_link_lines(headline, now.date())
+    if link:                         # the first lines are what a viewer sees before expanding the description
+        lines.append("")
+        lines.extend(link)
     lines.append("")
     lines.append("▶ 한눈에 보기")
     _KLABEL = {"outro": "마무리", "hook": "오늘의 이슈",

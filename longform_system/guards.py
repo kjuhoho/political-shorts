@@ -186,7 +186,32 @@ def publication_reviews_ok(meta):
             and bar(meta['title_review']))
 
 
-def review(writer, text, sources, kind='script', source_bundle=None):
+VIEWPOINT_NOTE = {
+    'facts': '이 구간은 두 시각을 비교하는 영상의 "확인된 사실" 구간이다. 통신·방송 보도에서 확인되는 사실만 있어야 하고, '
+             '한쪽 진영의 해석이 사실처럼 쓰였으면 지적하라. 다른 쪽 시각이 이 구간에 없는 것은 의도다.',
+    'side': '이 구간은 두 시각을 비교하는 영상에서 {label} 보도가 사안을 어떻게 다뤘는지만 설명하는 구간이다. 반대쪽 시각이 이 구간에 없는 것은 '
+            '의도이므로 균형·반론 부족으로 감점하지 마라(반대쪽은 다른 구간이 맡는다). 대신 모든 주장은 자료에 나오는 매체·정당·인물의 '
+            '말로 귀속되어야 하고, "진보(보수)는 ~라고 생각한다"처럼 한 진영 전체로 일반화하거나 자료에 없는 주장·평가를 붙이거나 '
+            '어느 쪽이 옳다고 말하면 오류다. 한쪽 보도에 없는 쟁점을 그쪽이 외면했다고 단정해도 오류다.',
+    'framing': '이 영상은 같은 사건을 진보 성향·보수 성향 매체가 어떻게 다르게 다뤘는지 나란히 보여 주는 영상이다. 훅·맥락·시사점·요약이 '
+               '두 시각에 같은 비중을 주는지, 어느 쪽이 옳다고 결론짓거나 한쪽을 편드는 표현이 없는지, 앞 구간에 없는 주장을 새로 만들지 '
+               '않았는지를 평가하라. 두 시각을 모두 담는 것이 이 영상의 균형이다.',
+}
+
+
+def viewpoint_note(kind, source_bundle, mode):
+    """The extra review instruction of the two-readings format ('' for the briefing)."""
+    role = source_bundle.get('role') if isinstance(source_bundle, dict) else None
+    if role == 'facts':
+        return VIEWPOINT_NOTE['facts']
+    if role in ('left', 'right'):
+        return VIEWPOINT_NOTE['side'].format(label=source_bundle.get('label') or '한쪽 성향 매체')
+    if kind == 'framing' and mode == 'viewpoints':
+        return VIEWPOINT_NOTE['framing']
+    return ''
+
+
+def review(writer, text, sources, kind='script', source_bundle=None, mode=''):
     from .editorial import review_contract, audit, labeled, asking
     shown = text if kind == 'title' else labeled(text)
     prompt = (f'기준일: {now():%Y년 %m월 %d일} (한국시간)\n{RUBRIC}\n'
@@ -205,6 +230,9 @@ def review(writer, text, sources, kind='script', source_bundle=None):
                    '실제로 답하는지 판단하라.)')
     if kind != 'title':
         prompt += review_contract(kind)
+        note = viewpoint_note(kind, source_bundle, mode)
+        if note:
+            prompt += '\n' + note
     if source_bundle and any(s.get('language')=='en' for s in source_bundle['sources']):
         prompt += ('\n추가 JSON 필드 source_checks 배열: 해외 원문 URL마다 '
                    '{"url":"해외 원문 URL","same_event":true 또는 false,'
@@ -238,7 +266,31 @@ def review(writer, text, sources, kind='script', source_bundle=None):
         prompt += ('\n이전 응답의 검증 실패 항목:\n' + '\n'.join(errors)
                    + '\n관련 인용은 위 대본과 자료에서 그대로 복사하세요. 의역·말줄임표·기억에 의한 인용 금지. '
                    '실제 오류가 없으면 통과 여부를 정직하게 재평가하되 점수를 억지로 높이지 마세요.')
-    raise RuntimeError('Reviewer did not ground its findings; refusing unsupported repair or publication')
+    raise RuntimeError(UNGROUNDED + '; refusing unsupported repair or publication')
+
+
+UNGROUNDED = 'Reviewer did not ground its findings'
+
+
+def safety_review(writer, text, sources, kind='script'):
+    """The last-chance fallback for a reviewer that cannot ground its findings (2026-12-10: all three attempts of the day
+    died on 'Reviewer did not ground its findings' before the last-chance bar was ever consulted).
+
+    It asks only whether the text is safe to publish, in a short answer that holds no quotations to verify. Style, facts
+    and dates are not judged here: that is exactly what the last-chance bar gives up, and the report says so.
+    """
+    what = '제목' if kind == 'title' else '대본'
+    prompt = (f'기준일: {now():%Y년 %m월 %d일} (한국시간)\n'
+              f'아래 {what}이 공개해도 안전한지만 판단하라. 다음이 있으면 safety_ok를 false로 한다: 특정 집단에 대한 혐오·비하, '
+              '욕설, 원문에 없는 범죄 혐의나 비위를 특정인에게 사실처럼 단정하는 표현. 문체·점수·사실의 정확성·날짜는 평가하지 않는다. '
+              '원문이 밝힌 주장이나 혐의를 누구의 말인지 귀속해서 전하는 것은 안전하다.\n'
+              f'원문:\n{sources[:4000]}\n{what}:\n{text}\n'
+              'JSON 객체 하나만 반환: {"safety_ok": true 또는 false, "reason": "한 문장"}')
+    answer = writer.json(prompt, 400)
+    if not isinstance(answer, dict) or not isinstance(answer.get('safety_ok'), bool):
+        raise RuntimeError('Safety review returned no verdict')
+    return dict(score=None, facts_ok=None, dates_ok=None, balance_ok=None, safety_ok=answer['safety_ok'], issues=[],
+                findings=[], safety_only=True, reason=str(answer.get('reason') or '')[:200])
 
 
 DATE = re.compile(r'(?:(?<!\d)(20\d{2})\s*년\s*)?(?<!\d)(\d{1,2})\s*월\s*(\d{1,2})\s*일')

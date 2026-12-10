@@ -53,7 +53,11 @@ def recent_titles(directory, limit=8):
     return found
 
 
-def title_request(headlines, source, pattern, recent, date_label):
+VIEWPOINTS_RULE = ('- 이 영상은 같은 사건을 진보 성향 매체와 보수 성향 매체가 어떻게 다르게 다뤘는지 나란히 보여 주는 영상이다. '
+                   '두 시각이 엇갈린다는 점이 제목에서 느껴지게 하되, 어느 쪽이 맞다고 단정하거나 한쪽을 편드는 말은 쓰지 마라.\n')
+
+
+def title_request(headlines, source, pattern, recent, date_label, viewpoints=False):
     avoid = '\n'.join(f'- {title}' for title in recent) or '- (없음)'
     guide = '\n'.join(f'- {name}: {text}' for name, text in GUIDE.items())
     listing = '\n'.join(f'{n}. {headline}' for n, headline in enumerate(headlines, 1))
@@ -68,7 +72,7 @@ def title_request(headlines, source, pattern, recent, date_label):
 - 충격·경악·폭로·단독·발칵 같은 자극어, 욕설, 특정 정당·인물 비하, 진영 편들기 금지.
 - '5분 브리핑' 같은 고정 꼬리표, 해시태그, 이모지, 대괄호 머리말 금지. 후보마다 문장 틀이 달라야 한다.
 - 기관·정책 명칭을 중간에서 자르지 마라.
-이번 영상의 이슈(첫 번째가 제목의 중심):
+{VIEWPOINTS_RULE if viewpoints else ''}이번 영상의 이슈(첫 번째가 제목의 중심):
 {listing}
 최근에 올린 제목과 같은 시작·같은 틀 금지:
 {avoid}

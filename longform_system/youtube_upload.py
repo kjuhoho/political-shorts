@@ -55,7 +55,8 @@ def upload(video: Path, meta: dict[str, Any]) -> dict[str, str]:
     video_id = response["id"]
     privacy = response.get('status',{}).get('privacyStatus','unknown')
     result = {"status": "uploaded", "video_id": video_id, "url": f"https://www.youtube.com/watch?v={video_id}",
-              'title': meta['title'], 'privacy': privacy, 'channel_id':response.get('snippet',{}).get('channelId'),
+              'title': meta['title'], 'format': meta.get('format', 'brief'), 'topic': meta.get('topic', ''),
+              'privacy': privacy, 'channel_id':response.get('snippet',{}).get('channelId'),
               'channel_title':response.get('snippet',{}).get('channelTitle')}
     # Preserve the ID locally even if the durable completion write fails.
     video.with_suffix('.upload.json').write_text(json.dumps(result), encoding='utf-8')

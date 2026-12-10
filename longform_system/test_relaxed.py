@@ -10,8 +10,8 @@ from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 from . import daily, youtube_upload
-from .daily import generate, is_relaxed, prune
-from .guards import accepted, publication_reviews_ok, relaxed_accepted, validate
+from .daily import generate, is_relaxed, looked_at, prune
+from .guards import UNGROUNDED, accepted, publication_reviews_ok, relaxed_accepted, safety_review, validate
 from .test_editorial import passing
 from .test_visuals import stories
 
@@ -100,7 +100,7 @@ class DeletingWhatTheReviewerNamed(unittest.TestCase):
         self.assertIsNone(prune(['한 문장뿐입니다.', '다른 문장입니다.'], finding('한 문장뿐입니다.')))
 
 
-def run(relaxed, review, json_answer=None, validate_mock=None):
+def run(relaxed, review, json_answer=None, validate_mock=None, story_list=None):
     """generate() over three fake issues. Sections are '<label>사실N입니다.' sentences; `review` decides each verdict."""
     def ask(prompt, limit):
         if '지적을 전부 수정하라' in prompt:                                    # the whole-section repair keeps its length
@@ -110,6 +110,8 @@ def run(relaxed, review, json_answer=None, validate_mock=None):
         return ' '.join(f'{label}사실{k}입니다.' for k in range(1, n + 1))
 
     def answer(prompt, limit):
+        if '안전한지만 판단하라' in prompt:                                       # the safety-only check of a last-chance attempt
+            return dict(safety_ok=(json_answer or {}).get('safety_ok', True), reason='ok')
         if '"hook"' in prompt:                                                # the four-section framing rewrite
             return {key: ' '.join(f'{key}고침{k}입니다.' for k in range(1, words + 1))
                     for key, words in (('hook', 34), ('context', 51), ('implications', 85), ('outro', 69))}
@@ -120,7 +122,7 @@ def run(relaxed, review, json_answer=None, validate_mock=None):
     writer.json.side_effect = answer
     with tempfile.TemporaryDirectory() as tmp, patch('longform_system.daily.validate', validate_mock or Mock()) as checker, \
             patch('longform_system.daily.review', side_effect=review):
-        script, reports = generate(writer, stories(), Path(tmp) / 'script.md', relaxed=relaxed)
+        script, reports = generate(writer, story_list or stories(), Path(tmp) / 'script.md', relaxed=relaxed)
     return script, reports, writer, checker
 
 
@@ -279,6 +281,150 @@ class TheWiderLengthRange(unittest.TestCase):
         for words in (379, 621):
             with self.assertRaisesRegex(RuntimeError, 'needs 380–620'):
                 self.check(words, True)
+
+
+def ungrounded(*args, **kwargs):
+    raise RuntimeError(UNGROUNDED + '; refusing unsupported repair or publication')
+
+
+class AReviewerThatCannotGroundItsFindings(unittest.TestCase):
+    """2026-12-10: all three attempts of the day died on this error at the first issue review, before the last-chance bar
+    was ever consulted. A last-chance attempt asks the safety question alone instead."""
+
+    def writer(self, answer):
+        writer = Mock()
+        writer.json.return_value = answer
+        return writer
+
+    def test_the_safety_check_returns_a_report_the_last_chance_bar_can_read(self):
+        report = safety_review(self.writer(dict(safety_ok=True, reason='문제 없음')), '대본', '원문')
+        self.assertTrue(relaxed_accepted(report))
+        self.assertFalse(accepted(report))
+        self.assertTrue(report['safety_only'])
+        self.assertIsNone(report['score'])
+        self.assertFalse(relaxed_accepted(safety_review(self.writer(dict(safety_ok=False)), '대본', '원문')))
+
+    def test_an_answer_without_a_verdict_is_not_a_pass(self):
+        for answer in ({}, dict(safety_ok='true'), dict(safety_ok=None), [], 'ok'):
+            with self.assertRaisesRegex(RuntimeError, 'no verdict'):
+                safety_review(self.writer(answer), '대본', '원문')
+
+    def test_the_check_asks_only_about_safety(self):
+        writer = self.writer(dict(safety_ok=True))
+        safety_review(writer, '대본 문장입니다.', '원문 자료입니다.')
+        prompt = writer.json.call_args.args[0]
+        self.assertIn('안전한지만 판단하라', prompt)
+        self.assertIn('원문 자료입니다.', prompt)
+        self.assertIn('대본 문장입니다.', prompt)
+        self.assertNotIn('findings', prompt)                                   # nothing to quote, so nothing to ground
+
+    def test_only_a_last_chance_attempt_takes_the_fallback(self):
+        writer = self.writer(dict(safety_ok=True))
+        with patch('longform_system.daily.review', side_effect=ungrounded):
+            report = looked_at(writer, True, '대본', '원문')
+            self.assertTrue(report['safety_only'])
+            with self.assertRaisesRegex(RuntimeError, 'did not ground'):
+                looked_at(writer, False, '대본', '원문')
+
+    def test_any_other_failure_is_not_swallowed(self):
+        writer = self.writer(dict(safety_ok=True))
+        with patch('longform_system.daily.review', side_effect=RuntimeError('Groq quota reached')):
+            with self.assertRaisesRegex(RuntimeError, 'quota'):
+                looked_at(writer, True, '대본', '원문')
+
+    def test_a_good_review_is_passed_through_untouched(self):
+        writer = self.writer(dict(safety_ok=True))
+        with patch('longform_system.daily.review', return_value=passing()) as reviewer:
+            self.assertEqual(looked_at(writer, True, '대본', '원문', kind='framing'), passing())
+        reviewer.assert_called_once_with(writer, '대본', '원문', kind='framing')
+        writer.json.assert_not_called()
+
+    def test_the_kind_of_review_reaches_the_fallback(self):
+        writer = self.writer(dict(safety_ok=True))
+        with patch('longform_system.daily.review', side_effect=ungrounded):
+            looked_at(writer, True, '제목입니다', '원문', kind='title')
+        self.assertIn('제목이', writer.json.call_args.args[0])
+
+    def test_a_whole_last_chance_script_is_built_when_no_review_can_be_grounded(self):
+        def review(w, text, sources, kind='script', source_bundle=None):
+            return ungrounded()
+
+        script, reports, writer, _ = run(True, review, json_answer=dict(safety_ok=True, reason='ok'))
+        self.assertEqual(len(reports), 4)
+        self.assertTrue(all(r['safety_only'] and relaxed_accepted(r) for r in reports))
+        self.assertIn('핵심 1', script)
+
+    def test_a_second_look_after_deleting_sentences_takes_the_fallback_too(self):
+        outcomes = iter([finding('핵심1사실5입니다.'), finding('고침5.'), RuntimeError(UNGROUNDED + '; x')])
+
+        def review(w, text, sources, kind='script', source_bundle=None):
+            if kind == 'script' and source_bundle and source_bundle['headline'] == '이슈 0':
+                outcome = next(outcomes, passing())
+                if isinstance(outcome, Exception):
+                    raise outcome
+                return outcome
+            return passing()
+
+        script, reports, _, _ = run(True, review, {'5': '고침5.'})
+        self.assertNotIn('고침5.', script)
+        self.assertIs(reports[0]['trimmed'], True)
+        self.assertIs(reports[0]['safety_only'], True)
+        self.assertNotIn('unreviewed_after_trim', reports[0])
+
+    def test_the_framing_second_look_after_deleting_takes_the_fallback_too(self):
+        framing = dict(n=0)
+
+        def review(w, text, sources, kind='script', source_bundle=None):
+            if kind != 'framing':
+                return passing()
+            framing['n'] += 1
+            if framing['n'] == 1:
+                return finding('훅사실3입니다.')
+            if framing['n'] == 2:
+                return finding('고친 훅입니다.')
+            return ungrounded()
+
+        script, reports, _, _ = run(True, review, {'3': '고친 훅입니다.'})
+        self.assertNotIn('고친 훅입니다.', script)
+        self.assertIs(reports[3]['trimmed'], True)
+        self.assertIs(reports[3]['safety_only'], True)
+        self.assertNotIn('unreviewed_after_trim', reports[3])
+
+    def test_an_unsafe_verdict_from_the_fallback_still_stops_the_attempt(self):
+        def review(w, text, sources, kind='script', source_bundle=None):
+            return ungrounded()
+
+        with self.assertRaisesRegex(RuntimeError, 'Issue 1 failed safety review'):
+            run(True, review, json_answer=dict(safety_ok=False, reason='혐오 표현'))
+
+    def test_a_normal_attempt_still_stops_on_an_ungrounded_reviewer(self):
+        def review(w, text, sources, kind='script', source_bundle=None):
+            return ungrounded()
+
+        with self.assertRaisesRegex(RuntimeError, 'did not ground'):
+            run(False, review)
+
+    def test_the_plain_title_review_takes_the_same_fallback_when_no_creative_title_exists(self):
+        ideas = dict(accepted=[], rejected=[], pattern='질문형')
+        with tempfile.TemporaryDirectory() as tmp, patch('longform_system.daily.evidence', return_value='원문'), \
+                patch('longform_system.daily.write_titles', return_value=ideas), \
+                patch('longform_system.daily.review', side_effect=ungrounded):
+            title, report = daily.choose_title(self.writer(dict(safety_ok=True)), stories(), '일반 제목', Path(tmp), relaxed=True)
+            self.assertEqual(title, '일반 제목')
+            self.assertTrue(report['safety_only'])
+            with self.assertRaisesRegex(RuntimeError, 'did not ground'):
+                daily.choose_title(self.writer(dict(safety_ok=True)), stories(), '일반 제목', Path(tmp), relaxed=False)
+
+    def test_the_title_review_takes_the_same_fallback(self):
+        ideas = dict(accepted=['제목 가'], rejected=[], pattern='질문형')
+        with tempfile.TemporaryDirectory() as tmp, patch('longform_system.daily.evidence', return_value='원문'), \
+                patch('longform_system.daily.write_titles', return_value=ideas), \
+                patch('longform_system.daily.review', side_effect=ungrounded):
+            title, report = daily.choose_title(self.writer(dict(safety_ok=True)), stories(), '일반 제목', Path(tmp), relaxed=True)
+            self.assertEqual(title, '제목 가')
+            self.assertTrue(report['safety_only'])
+            with self.assertRaisesRegex(RuntimeError, 'did not ground'):
+                daily.choose_title(self.writer(dict(safety_ok=True)), stories(), '일반 제목', Path(tmp), relaxed=False)
 
 
 class WiringThatTheHelpersCannotShow(unittest.TestCase):

@@ -1,6 +1,7 @@
 """Independent evidence -> script -> review -> render -> publish pipeline."""
 import argparse
 import json
+import os
 import re
 import shutil
 from dataclasses import replace
@@ -8,13 +9,14 @@ from pathlib import Path
 from .research import ROOT, now, collect, select, evidence
 from .llm import Writer
 from .guards import (validate, validate_claims, review, accepted, relaxed_accepted, unsupported_dates, scrub_dates,
-                     describe_dates)
+                     describe_dates, safety_review, UNGROUNDED)
 from .renderer import render
 from .title_system import build_title_package
 from .title_ideas import preferred_pattern, recent_titles, title_request, vet_titles
 from .ledger import digest_file
 from .media_check import check as check_media
-from .editorial import GENERATION_ORDER, direction, sentences, unlabeled
+from .editorial import GENERATION_ORDER, direction as editorial_direction, sentences, unlabeled
+from .viewpoints import description_head, format_for, is_viewpoints, pick, plain_title, recent_shorts
 
 SECTIONS = [('0:00–0:20','훅',34), ('0:20–0:50','맥락',51),
             ('0:50–1:45','핵심 1',93), ('1:45–2:40','핵심 2',93),
@@ -22,8 +24,44 @@ SECTIONS = [('0:00–0:20','훅',34), ('0:20–0:50','맥락',51),
             ('4:20–5:00','요약 + 예고',69)]
 
 
+# (structure line, stance line, recap line) of the section prompt. The briefing's text stays byte-identical: resumed
+# attempts find their cached model answers by prompt text.
+PROMPT_LINES = {
+    'brief': ('전체 구조: 훅→맥락→이슈 세 가지→시사점→요약과 예고.',
+              '확인된 사실→왜 중요한가를 설명하라. 주장과 사실을 구분. 자료 속 반론을 반영하고,\n'
+              '쟁점에 반론이 없으면 이번에 확보한 자료에서 상대 입장을 확인하지 못했다고 밝혀라.\n'
+              '동일한 주장을 반론이라고 부르거나, 원문에 없는 가상의 반론을 덧붙이지 마라.',
+              "요약 구간이면 세 이슈를 하나씩 빠짐없이 요약하고 '내일은 후속 발표가 나왔는지 확인하겠습니다'처럼\n"
+              '확인 계획을 예고하되, 확정되지 않은 사건을 내일 발생한다고 약속하지 마라.'),
+    'viewpoints': ('전체 구조: 훅→맥락→확인된 사실→진보 성향 매체의 시각→보수 성향 매체의 시각→두 시각이 갈리는 지점→요약과 예고. '
+                   '같은 사건을 두 갈래 매체가 어떻게 다르게 다뤘는지 나란히 보여 주는 영상이다.',
+                   '확인된 사실과 매체의 주장·해석을 구분하라. 이 구간이 맡은 쪽의 보도만 자료 그대로 귀속해서 설명하고, '
+                   '자료에 없는 반론이나 상대 입장을 덧붙이지 마라. 어느 쪽이 맞는지 판단하지 마라.',
+                   "요약 구간이면 확인된 사실, 진보 성향 매체의 시각, 보수 성향 매체의 시각을 하나씩 빠짐없이 요약하고 어디서 갈렸는지 밝힌 뒤 "
+                   "'내일은 후속 발표가 나왔는지 확인하겠습니다'처럼 확인 계획을 예고하되, 확정되지 않은 사건을 내일 발생한다고 약속하지 마라."),
+}
+
+
 def save(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding='utf-8')
+
+
+def viewpoint_stories(articles):
+    """The facts / progressive / conservative stories of today's two-readings video, or None: then the briefing is built.
+
+    Nothing here may cost the day its video, so every failure is a fallback to the briefing, never an error.
+    """
+    try:
+        found = pick(articles, recent_shorts(ROOT/'data/topic_history.json', now()))
+    except Exception as exc:
+        print(f'Two-readings format unavailable ({type(exc).__name__}: {exc}); building the briefing', flush=True)
+        return None
+    if not found:
+        print('No event has wire, progressive-leaning and conservative-leaning coverage; building the briefing', flush=True)
+        return None
+    found['stories'][0].update(topic=found['topic'], linked_shorts=found['shorts'])
+    print(f"Two-readings format: {found['topic']} ({len(found['shorts'])} related shorts)", flush=True)
+    return found['stories']
 
 
 def narration(text):
@@ -51,10 +89,28 @@ def attempt_key(ledger, day):
     raise RuntimeError(f'All daily attempts for {day} are already used')
 
 
+def looked_at(writer, relaxed, text, sources, **kwargs):
+    """review(); a last-chance attempt whose reviewer cannot ground its findings gets the safety-only check instead of dying."""
+    try:
+        return review(writer, text, sources, **kwargs)
+    except RuntimeError as exc:
+        if not relaxed or UNGROUNDED not in str(exc):
+            raise
+        return safety_review(writer, text, sources, kind=kwargs.get('kind', 'script'))
+
+
 def is_relaxed(key, current, override=''):
     """True for an attempt that must publish whatever its style score: the second and third attempt of a day, any
     attempt started at 20:00 KST or later (the day is nearly gone), or a manual run that asks for it."""
     return str(override).lower() == 'true' or key.startswith(('retry-', 'retry2-')) or current.hour >= 20
+
+
+def title_source(stories):
+    """The text a title may draw its numbers and quotations from: the first issue; in the two-readings format all three
+    stories, because the quotation that makes the title may come from either side's outlet."""
+    if is_viewpoints(stories):
+        return '\n\n'.join(evidence(s, budget=1500) for s in stories)
+    return evidence(stories[0], budget=3000)
 
 
 def write_titles(writer, stories, day):
@@ -62,12 +118,14 @@ def write_titles(writer, stories, day):
 
     Never raises for a model that cannot answer (no budget, not JSON): the caller falls back to the plain title.
     """
-    source = evidence(stories[0], budget=3000)
+    viewpoints = is_viewpoints(stories)
+    source = title_source(stories)
     headlines = [s['headline'] for s in stories]
     recent = recent_titles(ROOT/'longform_system/state/uploads')
-    pattern = preferred_pattern(day)
+    pattern = '대비형' if viewpoints else preferred_pattern(day)          # the contrast frame fits two readings of one event
     try:
-        answer = writer.json(title_request(headlines, source, pattern, recent, day.strftime('%Y년 %m월 %d일')), 1500)
+        answer = writer.json(title_request(headlines, source, pattern, recent, day.strftime('%Y년 %m월 %d일'),
+                                           **(dict(viewpoints=True) if viewpoints else {})), 1500)
     except (RuntimeError, ValueError) as exc:
         return dict(accepted=[], rejected=[], pattern=pattern, error=str(exc)[:160])
     return dict(vet_titles(answer, source, headlines, recent, pattern), pattern=pattern)
@@ -80,12 +138,12 @@ def choose_title(writer, stories, plain, out_dir, relaxed=False):
     (no budget left) is used on a last-chance attempt, never on a normal one.
     """
     bar = relaxed_accepted if relaxed else accepted
-    source = evidence(stories[0], budget=3000)
+    source = title_source(stories)
     ideas = write_titles(writer, stories, now().date())
     tried, chosen = [], None
     for title in ideas['accepted'][:2]:
         try:
-            report = review(writer, title, source, kind='title')
+            report = looked_at(writer, relaxed, title, source, kind='title')
         except RuntimeError as exc:
             tried.append(dict(title=title, error=str(exc)[:160]))
             break
@@ -97,7 +155,7 @@ def choose_title(writer, stories, plain, out_dir, relaxed=False):
     if chosen:
         return chosen
     try:
-        report = review(writer, plain, source, kind='title')
+        report = looked_at(writer, relaxed, plain, source, kind='title')
     except RuntimeError:
         if not relaxed:
             raise
@@ -200,6 +258,11 @@ def generate(writer, stories, out, existing=None, relaxed=False):
     sentences the reviewer still names are deleted, and only the safety flag has to hold."""
     drafts, reports = ['']*7, []
     bar = relaxed_accepted if relaxed else accepted
+    mode = 'viewpoints' if is_viewpoints(stories) else 'brief'          # the two-readings format (see viewpoints.py)
+    extra = dict(mode='viewpoints') if mode == 'viewpoints' else {}
+
+    def direction(index):
+        return editorial_direction(index, mode)
     date = now().strftime('%Y년 %m월 %d일')
     preflight_repairs, dates_dropped = [], []
     def scrubbed(text, source, index):
@@ -284,7 +347,8 @@ def generate(writer, stories, out, existing=None, relaxed=False):
         today = '' if issue else f'기준일 {date}, '
         if index == 0:
             section_rule = (f"훅이면 '{date}'를 반드시 포함하되 사건일이 아니라 브리핑 기준일로 쓴다. "
-                            "가장 중요한 이슈를 묻는 물음 한 문장으로 시작.")
+                            + ("같은 사건을 진보 성향 매체와 보수 성향 매체가 어떻게 다르게 다뤘는지 묻는 물음 한 문장으로 시작."
+                               if mode == 'viewpoints' else "가장 중요한 이슈를 묻는 물음 한 문장으로 시작."))
         elif issue:
             section_rule = ("핵심 구간이면 첫 문장을 쇼츠로 추출해도 이해되도록 작성.\n"
                             f"자료에서 확인되는 날짜: {describe_dates(source)}. 'N월 N일'은 이 목록의 날짜만 쓰고 사건일과 보도일을 "
@@ -292,17 +356,16 @@ def generate(writer, stories, out, existing=None, relaxed=False):
                             "'이날', '앞서'로 쓰고, 문장을 날짜로 시작하지 마라.")
         else:
             section_rule = ''
+        structure, stance, recap = PROMPT_LINES[mode]
         prompt = f'''오늘의엔터 정치 브리핑. {today}한국시간. 자료에 나온 사건 발생일과
 기사 발행일을 구분하고, 이전 날짜의 일을 오늘 발생한 것처럼 말하지 마라.
 본문에 '오늘(22일)'이라고 있으면 사건일은 22일이다. RSS 발행일 23일로 대체 금지.
 발생일이 불명확하면 '해당 보도에 따르면'이라고 표현하고 날짜를 추측하지 마라.
-전체 구조: 훅→맥락→이슈 세 가지→시사점→요약과 예고.
+{structure}
 지금은 '{label}' 본문만 공백 기준 {budget}어절(±5어절)로 작성.
 40~60대가 이해할 수 있는 완결된 존댓말 한국어 문장(~합니다/~했습니다).
 출력은 내레이션만, 제목/마크다운/메모 금지. 모든 구간에서 기준일을 반복하지 마라.
-확인된 사실→왜 중요한가를 설명하라. 주장과 사실을 구분. 자료 속 반론을 반영하고,
-쟁점에 반론이 없으면 이번에 확보한 자료에서 상대 입장을 확인하지 못했다고 밝혀라.
-동일한 주장을 반론이라고 부르거나, 원문에 없는 가상의 반론을 덧붙이지 마라.
+{stance}
 기관명은 원문 그대로. 유엔사는 유엔군사령부이며 유엔 사무국으로 바꾸지 마라.
 해외 자료는 교차 확인 후보이지 같은 사건이라는 확정이나 독립 검증의 증명이 아니다.
 동일 사건인지 원문 인물·행동·날짜로 확인하고, 다른 사건이면 사용하지 마라.
@@ -312,8 +375,7 @@ def generate(writer, stories, out, existing=None, relaxed=False):
 원문에 '최초'라고 확인되지 않으면 최초/처음이라고 확대 해석하지 마라.
 정책의 세 가지 방향 등 항목을 요약할 때 원문의 항목과 정확히 대응시켜라.
 {section_rule}
-요약 구간이면 세 이슈를 하나씩 빠짐없이 요약하고 '내일은 후속 발표가 나왔는지 확인하겠습니다'처럼
-확인 계획을 예고하되, 확정되지 않은 사건을 내일 발생한다고 약속하지 마라.
+{recap}
 자료:\n{source}'''
         prompt += '\n'+direction(index)
         if 2 <= index <= 4 and any(drafts[2:index]):
@@ -374,7 +436,7 @@ def generate(writer, stories, out, existing=None, relaxed=False):
     out.write_text(script, encoding='utf-8')
     validate(script, stories, relaxed)
     for i, story in enumerate(stories):
-        report = review(writer, drafts[i+2], evidence(story),source_bundle=story)
+        report = looked_at(writer, relaxed, drafts[i+2], evidence(story),source_bundle=story)
         save(out.with_suffix(f'.issue-{i+1}-initial.json'), report)
         if not accepted(report):
             patched = surgical_repair(writer, [drafts[i+2]], report, evidence(story), date, direction(i+2))
@@ -391,9 +453,9 @@ def generate(writer, stories, out, existing=None, relaxed=False):
 {direction(i+2)}
 원문:\n{evidence(story)}\n대본:\n{drafts[i+2]}''', 3200), evidence(story), i+2)
             out.write_text(assemble(), encoding='utf-8')
-            report = review(writer, drafts[i+2], evidence(story),source_bundle=story)
+            report = looked_at(writer, relaxed, drafts[i+2], evidence(story),source_bundle=story)
         if relaxed:
-            report = trimmed([i+2], report, lambda: review(writer, drafts[i+2], evidence(story), source_bundle=story))
+            report = trimmed([i+2], report, lambda: looked_at(writer, relaxed, drafts[i+2], evidence(story), source_bundle=story))
         reports.append(report)
         save(out.with_suffix('.quality.json'), reports)
         if not bar(report):
@@ -410,7 +472,7 @@ def generate(writer, stories, out, existing=None, relaxed=False):
     verified = '\n'.join(f'[이슈 {n+1}] {drafts[n+2]}' for n in range(3))
     frame_evidence = ('\n'.join(evidence(s,budget=1600) for s in stories)
                       + '\n\n전체 원문 검수를 통과한 이슈 대본(도입·맥락·시사점·요약이 이 내용을 되풀이하는 것은 근거로 인정):\n' + verified)
-    report = review(writer, frame, frame_evidence,kind='framing')
+    report = looked_at(writer, relaxed, frame, frame_evidence,kind='framing', **extra)
     save(out.with_suffix('.framing-initial.json'), report)
     if not accepted(report):
         patched = surgical_repair(writer, [drafts[i] for i in indices], report, frame_evidence, date, direction(0))
@@ -434,11 +496,11 @@ JSON 형식: {{"hook":"본문","context":"본문","implications":"본문","outro
         fit_length(indices)
         out.write_text(assemble(), encoding='utf-8')
         frame = '\n'.join(f'[{SECTIONS[i][1]}]\n{drafts[i]}' for i in indices)
-        report = review(writer, frame, frame_evidence,kind='framing')
+        report = looked_at(writer, relaxed, frame, frame_evidence,kind='framing', **extra)
     if relaxed:
         def frame_review():
             text = '\n'.join(f'[{SECTIONS[i][1]}]\n{drafts[i]}' for i in indices)
-            return review(writer, text, frame_evidence, kind='framing')
+            return looked_at(writer, relaxed, text, frame_evidence, kind='framing', **extra)
         report = trimmed(list(indices), report, frame_review)
     reports.append(report)
     save(out.with_suffix('.quality.json'), reports)
@@ -487,9 +549,14 @@ def main():
                 save(args.output_dir/'editorial-corrections-applied.json', errata)
                 print('Applied source-checked editorial corrections; full re-review still required', flush=True)
     else:
-        stories = select(collect())
-        from .international import enrich
-        stories = enrich(stories,args.output_dir,current=now())
+        articles = collect()
+        stories = None
+        if format_for(now().date(), os.environ.get('LONGFORM_FORMAT', '')) == 'viewpoints':
+            stories = viewpoint_stories(articles)
+        if not stories:
+            stories = select(articles)
+            from .international import enrich
+            stories = enrich(stories,args.output_dir,current=now())
     save(args.output_dir/'sources.json', stories)
     if args.resume_dir:
         cached = args.resume_dir/'llm-cache.json'
@@ -497,7 +564,6 @@ def main():
             shutil.copyfile(cached, args.output_dir/'llm-cache.json')
     # One costly automatic attempt per day. Quality/quota failures require
     # diagnosis and an explicit manual resume, never another blind full rebuild.
-    import os
     key = ''
     if os.environ.get('GITHUB_EVENT_NAME') == 'schedule':
         from .ledger import Ledger
@@ -511,6 +577,9 @@ def main():
     script, reports = generate(writer, stories, script_path, existing, relaxed)
     save(args.output_dir/'sources.json',stories)
     package = build_title_package({'theme':stories[0]['headline'], 'chapters':stories})
+    viewpoints = is_viewpoints(stories)
+    if viewpoints:                       # the plain title must say what this video is, not wear the briefing's frame
+        package = replace(package, title=plain_title(stories[0].get('topic') or stories[0]['headline']))
     title, title_review = choose_title(writer, stories, package.title, args.output_dir, relaxed)
     package = replace(package, title=title)
     save(args.output_dir/'title-package.json', package.to_dict())
@@ -528,7 +597,14 @@ def main():
     low, high = (180, 420) if relaxed else (240, 360)
     if not low <= manifest['duration_s'] <= high:
         raise RuntimeError(f"Duration outside {low//60}–{high//60} minutes: {manifest['duration_s']}")
-    meta = dict(title=package.title, description=f'기준일: {day} (한국시간)\n'+package.description+credits(manifest['scenes']),
+    def full_description(with_sources):
+        opening = (description_head(stories, stories[0].get('linked_shorts') or [], with_sources) + '\n\n') if viewpoints else ''
+        return f'기준일: {day} (한국시간)\n'+opening+package.description+credits(manifest['scenes'])
+    description = full_description(True)
+    if len(description.encode('utf-8')) > 4800:         # the upload refuses 4,900 bytes; the labelled list is the part to drop
+        description = full_description(False)
+    meta = dict(title=package.title, description=description,
+                format='viewpoints' if viewpoints else 'brief', topic=stories[0].get('topic') or stories[0]['headline'],
                 tags=package.tags, privacy_status='public', category_id='25', date=day, relaxed_attempt=relaxed,
                 sources=stories, render=manifest, quality=reports, title_review=title_review,
                 video_sha256=digest_file(video), media_check=media_report,
