@@ -46,6 +46,7 @@ jobs:
       - id: gate
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
         run: python3 -m longform_system.gate
       - if: steps.gate.outputs.skip != 'true'
         uses: actions/setup-python@v5

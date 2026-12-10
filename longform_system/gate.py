@@ -27,14 +27,17 @@ def kst_day(created_at):
     return datetime.fromisoformat(created_at.replace('Z', '+00:00')).astimezone(KST).date().isoformat()
 
 
-def decide(event, today, last_success, exists, runs, has_draft_artifact):
+def decide(event, today, last_success, exists, runs, has_draft_artifact, dry_run=False):
     """Returns (skip, resume_run, reason).
+
+    dry_run: a manual run that publishes nothing. It may run on a day that already has its upload (that is how a new
+    format is tried before the schedule relies on it): without --publish nothing can be uploaded or reserved.
 
     exists(key): a ledger row longform_system/state/uploads/<key>.json is present on the default branch.
     runs: completed runs of this workflow, newest first, as {'databaseId', 'conclusion', 'createdAt'}.
     has_draft_artifact(run_id): that run still has an unexpired longform-* artifact.
     """
-    if exists('longform-' + today):
+    if exists('longform-' + today) and not (dry_run and event != 'schedule'):      # the schedule always publishes, so never a dry run
         return True, '', f'already uploaded for {today}'
     if event != 'schedule':
         return False, '', 'manual run'
@@ -83,7 +86,8 @@ def main():
         code, out = gh('run', 'list', '-R', repo, '--workflow', WORKFLOW, '--event', 'schedule', '--status', 'completed',
                        '--limit', '30', '--json', 'databaseId,conclusion,createdAt')
         runs = json.loads(out) if code == 0 else []
-    skip, resume_run, reason = decide(os.environ['GITHUB_EVENT_NAME'], today, last, exists, runs, has_draft_artifact)
+    dry_run = os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch' and os.environ.get('INPUT_PUBLISH', '') != 'true'
+    skip, resume_run, reason = decide(os.environ['GITHUB_EVENT_NAME'], today, last, exists, runs, has_draft_artifact, dry_run)
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
         out.write(f'skip={"true" if skip else "false"}\nresume_run={resume_run}\n')
     with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as out:

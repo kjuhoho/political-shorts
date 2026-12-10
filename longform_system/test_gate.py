@@ -26,6 +26,20 @@ class FirstAttempt(unittest.TestCase):
         for event in ('schedule', 'workflow_dispatch'):
             self.assertTrue(gate(event, rows=('longform-' + TODAY,))[0], event)
 
+    def test_a_dry_run_may_try_a_format_on_a_day_that_already_has_its_upload(self):
+        rows = ('longform-' + TODAY,)
+        self.assertEqual(decide('workflow_dispatch', TODAY, '', lambda key: key in rows, [], lambda run_id: True, True)[:2], (False, ''))
+        self.assertTrue(decide('workflow_dispatch', TODAY, '', lambda key: key in rows, [], lambda run_id: True, False)[0])
+        self.assertTrue(decide('schedule', TODAY, '', lambda key: key in rows, [], lambda run_id: True, True)[0])   # the schedule is never a dry run
+
+    def test_only_a_manual_run_without_publish_is_a_dry_run(self):
+        import inspect
+        from longform_system import gate as module
+        source = inspect.getsource(module.main)
+        self.assertIn("os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch' and os.environ.get('INPUT_PUBLISH', '') != 'true'", source)
+        workflow = (module.__file__ and __import__('pathlib').Path(module.__file__).resolve().parents[1] / '.github/workflows/daily-longform.yml').read_text(encoding='utf-8')
+        self.assertIn('INPUT_PUBLISH: ${{ inputs.publish }}', workflow)
+
     def test_a_day_already_recorded_as_successful_is_closed_for_the_schedule(self):
         self.assertTrue(gate(last=TODAY)[0])
         self.assertFalse(gate('workflow_dispatch', last=TODAY)[0])
