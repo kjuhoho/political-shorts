@@ -14,7 +14,9 @@ Data only: the research pool, the shorts' topic history and the upload receipts.
 from __future__ import annotations
 
 import json
+import math
 import re
+from functools import lru_cache
 from pathlib import Path
 
 LABEL = {'facts': '확인된 사실', 'left': '진보 성향 매체', 'right': '보수 성향 매체'}
@@ -26,10 +28,12 @@ SCHEDULED = False
 _STOP = {'대통령', '정부', '국회', '오늘', '관련', '대한', '위해', '정치', '속보', '종합', '단독', '기자', '사설', '칼럼'}
 
 
+@lru_cache(maxsize=8192)
 def tokens(text):
-    """Content words by their first three letters, so a particle or ending ('조희대의', '탄핵소추안이') does not hide a shared word."""
+    """Content words by their first three letters, so a particle or ending ('조희대의', '탄핵소추안이') does not hide a shared word.
+    A frozenset: the result is cached, so nobody may change it."""
     words = set(re.findall(r'[가-힣A-Za-z]{2,}', str(text or ''))) - _STOP
-    return {word[:3] if len(word) > 3 else word for word in words}
+    return frozenset(word[:3] if len(word) > 3 else word for word in words)
 
 
 def side(article):
@@ -128,55 +132,81 @@ def pick(articles, shorts=()):
     return dict(stories=stories, topic=lead['title'], shorts=linked[:3])
 
 
+SAME_EVENT = 6.0     # a headline joins an event at this much shared (rare-word) weight
+COHERENT = 9.0       # an event needs this much on BOTH sides to be one event and not one hot topic
+MAX_LEAD_WORDS = 11  # a longer wire headline is an interview or a roundup: it touches several events and matches each a little
+
+
+def _weights(rows):
+    """Weight of each headline word: log(headlines / headlines containing it), over the day's rows. On a day when one story
+    fills the news ('조희대', '탄핵', '한준호' in a quarter of the headlines) those words stop counting for much, which is what
+    keeps two different events of that story from being read as one. The corpus is never taken smaller than 200 rows."""
+    total = max(len(rows), 200)
+    seen = {}
+    for row in rows:
+        for word in tokens(row['title']):
+            seen[word] = seen.get(word, 0) + 1
+    return {word: math.log(total / count) for word, count in seen.items()}
+
+
+def _shared(a, b, weights):
+    return sum(weights.get(word, 0.0) for word in tokens(a) & tokens(b))
+
+
 def event_candidates(rows, shorts=(), limit=4):
     """Events among headline-level `rows` that a wire report, a progressive-leaning and a conservative-leaning outlet all
-    cover: [(lead, {'wire': [...], 'left': [...], 'right': [...]})], best first, each outlet's articles closest to the
-    lead's headline first.
+    cover, best first: [{'lead', 'by_side': {'wire'|'left'|'right': [rows, closest first]}, 'linked': [shorts], 'nearest'}].
 
-    research.collect() cannot feed this: it keeps the 54 newest-and-heaviest rows, and the wire agencies outweigh the
-    outlets that carry the two readings. An event a recent short covered wins, then the one whose two sides match the
-    wire headline best, then the one most outlets reported.
+    "Cover" means sharing enough rare headline words with the wire report (SAME_EVENT), and an event counts only when the
+    closest progressive and the closest conservative headline both reach COHERENT: counting shared words alone made a
+    talk-show interview that touches five topics the "same event" as five unrelated reports (12-14, found on the live
+    feeds). Headlines alone cannot settle it (a lead of more than MAX_LEAD_WORDS words is skipped as a roundup), so the reviewers still read the articles. research.collect() cannot feed this either: it keeps the 54 heaviest rows, almost all wire agencies. An event a
+    recent short covered comes first, then the most coherent one, then the one most outlets reported.
     """
+    weights = _weights(rows)
     found = []
-    for lead in (r for r in rows if side(r) == 'wire'):
-        mine = tokens(lead['title'])
-        close = {}
-        for other in related(lead, rows):
-            if other['url'] != lead['url']:
-                close[other['url']] = (len(mine & tokens(other['title'])), other)
-        by_side = {kind: [a for _, a in sorted((v for v in close.values() if side(v[1]) == kind),
-                                               key=lambda v: (-v[0], -float(v[1].get('weight', .5))))]
-                   for kind in ('wire', 'left', 'right')}
-        if not by_side['left'] or not by_side['right']:
+    for lead in (r for r in rows if side(r) == 'wire' and len(tokens(r['title'])) <= MAX_LEAD_WORDS):
+        near = {'wire': [], 'left': [], 'right': []}
+        for other in rows:
+            kind = side(other)
+            if other['url'] != lead['url'] and kind in near:
+                value = _shared(lead['title'], other['title'], weights)
+                if value >= SAME_EVENT:
+                    near[kind].append((value, other))
+        if not near['left'] or not near['right']:
             continue
-        words = set().union(*(tokens(a['title']) for _, a in close.values()), mine)
-        linked = [s for s in shorts if len(tokens(s['headline']) & words) >= 2]
-        nearest = min(close[by_side['left'][0]['url']][0], close[by_side['right'][0]['url']][0])
-        outlets = len({a['name'] for _, a in close.values()} | {lead['name']})
-        found.append(((len(linked) > 0, len(linked), nearest, outlets, lead['published']), lead, by_side))
+        by_side = {kind: [a for _, a in sorted(items, key=lambda v: (-v[0], -float(v[1].get('weight', .5))))] for kind, items in near.items()}
+        nearest = min(max(v for v, _ in near['left']), max(v for v, _ in near['right']))
+        if nearest < COHERENT:
+            continue
+        linked = [s for s in shorts if _shared(s['headline'], lead['title'], weights) >= SAME_EVENT]
+        outlets = len({a['name'] for items in near.values() for _, a in items} | {lead['name']})
+        found.append(((len(linked) > 0, nearest, len(linked), outlets, lead['published']),
+                      dict(lead=lead, by_side=by_side, linked=linked, nearest=nearest)))
     found.sort(key=lambda f: f[0], reverse=True)
     chosen, taken = [], set()
-    for _, lead, by_side in found:                     # two wire headlines of one event are one event
-        urls = {a['url'] for kind in ('left', 'right') for a in by_side[kind][:2]}
+    for _, event in found:                             # two wire headlines of one event are one event
+        urls = {a['url'] for kind in ('left', 'right') for a in event['by_side'][kind][:2]}
         if urls & taken:
             continue
         taken |= urls
-        chosen.append((lead, by_side))
+        chosen.append(event)
         if len(chosen) == limit:
             break
     return chosen
 
 
 def gather(candidates, fetch_text, per_side=2, tries=4):
-    """The articles of the first candidate event whose three sides all have text: [{**row, 'body': text}], or [].
+    """(event, articles) for the first candidate whose three sides all have text, articles being [{**row, 'body': text}];
+    (None, []) when no candidate has.
 
     `fetch_text(url)` is '' for a page that cannot be read or is too short to quote; the next headline of that side
     is tried (at most `tries` pages per side), and an event with a side that never yields text is dropped.
     """
-    for lead, by_side in candidates:
+    for event in candidates:
         got = []
         for kind in ('wire', 'left', 'right'):
-            pool = ([lead] if kind == 'wire' else []) + by_side[kind]
+            pool = ([event['lead']] if kind == 'wire' else []) + event['by_side'][kind]
             taken, outlets = [], set()
             for article in pool[:tries]:
                 if len(taken) >= per_side:
@@ -189,14 +219,18 @@ def gather(candidates, fetch_text, per_side=2, tries=4):
                     outlets.add(article['name'])
             got += taken
         if {side(a) for a in got} >= {'wire', 'left', 'right'}:
-            return got
-    return []
+            return event, got
+    return None, []
 
 
 def find_event(shorts, rows, fetch_text):
-    """pick() over the full text of the best events found among the headline rows; None when no event has all three sides."""
-    articles = gather(event_candidates(rows, shorts), fetch_text)
-    return pick(articles, shorts) if articles else None
+    """{'stories': [facts, left, right], 'topic', 'shorts'} for the best event among the headline rows whose pages can be
+    read; None when no event has all three sides."""
+    event, articles = gather(event_candidates(rows, shorts), fetch_text)
+    if not event:
+        return None
+    lead = next(a for a in articles if side(a) == 'wire')            # the first wire report whose text could be had
+    return dict(stories=_stories(lead, articles), topic=lead['title'], shorts=event['linked'][:3])
 
 
 def outlet_leans(stories):

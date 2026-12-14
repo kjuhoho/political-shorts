@@ -16,7 +16,8 @@ from . import viewpoints as viewpoints_module
 from .daily import briefing_date, two_readings_allowed
 from .test_relaxed import run
 from .test_viewpoints import viewpoint_story_list
-from .viewpoints import (event_candidates, find_event, gather, lean_note, mislabeled_outlets, outlet_leans, side)
+from .viewpoints import (event_candidates, find_event, gather, lean_note, mislabeled_outlets, outlet_leans, side, tokens)
+from .viewpoints import MAX_LEAD_WORDS
 
 KST = ZoneInfo('Asia/Seoul')
 DATE = '2026년 12월 13일'
@@ -164,119 +165,203 @@ class TheLabelCheckRunsWhileTheScriptIsWritten(unittest.TestCase):
         self.assertFalse([p for p in self.prompts(writer) if '기계 검사 오류' in p])
 
 
-# Headlines of 2026-12-14, as the feeds carried them.
-WIRE_YOO = row('연합뉴스 정치', '감사원 "유승민, 딸 교수 임용에 \'부정청탁\'" 결론…임용취소 요구는 안 해', 'wire', weight=1.0)
-LEFT_YOO = row('경향신문 정치', '유승민, ‘딸 임용 부정청탁’ 감사원 결과에 “기획된 정치보복…무죄 입증할 것”', 'left')
-LEFT_YOO_2 = row('오마이뉴스 정치', '"퇴직교수에 질문한 게 청탁? 기획된 정치보복" 유승민의 항변', 'left',
-                 body='감사원이 유승민 전 의원의 딸 교수 임용 과정에 부정청탁이 있었다고 결론 내린 데 대해 유승민 전 의원이 반박했다.')    # the feed's summary
-RIGHT_YOO = row('조선일보 정치', '감사원 “인천대, 유승민 딸 교수 채용 때 공정성 훼손”', 'right')
-RIGHT_YOO_2 = row('국민일보 정치', '“딸 교수 채용 때 전화” 감사원 VS 유승민 “기획된 정치 보복”', 'right')
-WIRE_POLL = row('뉴시스 정치', '이 대통령 지지율 33.2%, 취임 후 최저 [리얼미터]', 'wire', weight=1.0)
-LEFT_POLL = row('경향신문 정치', '이 대통령 지지율 33.2%, 취임 후 최저…‘한준호 청문회 다음날’ 일간집계 20%대 첫 기록도[리얼미터]', 'left')
-RIGHT_POLL = row('조선일보 정치', '李지지율 33.2% 취임 후 최저…曺탄핵 다음날 일간 집계서 첫 20%대 급락', 'right')
-RIGHT_YOO_DUP = row('조선일보 정치', '감사원 “유승민 딸 교수 채용 청탁금지법 위반” 결론에 인천대 해명', 'right')     # a second headline of one outlet
-LEFT_YOO_3 = row('한겨레 정치', '유승민 딸 교수 임용 감사원 부정청탁 결론, 정치보복 주장 파장', 'left')
-WIRE_RIGHT_ONLY = row('연합뉴스 정치', '여야 국정감사 증인 채택 합의 결렬', 'wire', weight=1.0)
-RIGHT_RIGHT_ONLY = row('조선일보 정치', '국정감사 증인 채택 합의 결렬, 여당 책임론', 'right')
-WIRE_G20 = row('연합뉴스 정치', '이 대통령, G20참석차 미국 마이애미 도착…첫 일정 동포간담회 주재', 'wire', weight=1.0)
-LEFT_G20 = row('오마이뉴스 정치', '마이애미 도착한 이 대통령... 동포간담회로 G20 일정 시작', 'left')          # no conservative outlet reports it
+HEADLINES = json.loads((Path(__file__).parent / 'fixtures' / 'headlines-2026-12-14.json').read_text(encoding='utf-8'))
+
+
+def headline(*words):
+    """The one real headline of 2026-12-14 that contains all of `words`."""
+    found = [r for r in HEADLINES if all(w in r['title'] for w in words)]
+    assert len(found) == 1, (words, [r['title'] for r in found])
+    return found[0]
+
+
+def leads(events):
+    return [event['lead']['title'] for event in events]
 
 
 class FindingEventsInTheHeadlines(unittest.TestCase):
-    def rows(self):
-        return [WIRE_YOO, LEFT_YOO, LEFT_YOO_2, RIGHT_YOO, RIGHT_YOO_2, WIRE_POLL, LEFT_POLL, RIGHT_POLL, WIRE_G20, LEFT_G20]
+    """The 263 headlines the feeds carried on 2026-12-14, when one story (조희대 탄핵, 한준호) filled a quarter of them."""
 
-    def test_events_with_all_three_sides_are_candidates_and_the_others_are_not(self):
-        leads = [lead['title'][:8] for lead, _ in event_candidates(self.rows())]
-        self.assertEqual(len(leads), 2)
-        self.assertTrue(any(title.startswith('감사원') for title in leads) and any(title.startswith('이 대통령 지지') for title in leads))
-        self.assertFalse(any('G20' in lead['title'] for lead, _ in event_candidates(self.rows())))        # no conservative outlet
+    def test_a_wire_headline_of_a_dozen_words_is_a_roundup_not_a_lead(self):
+        hub = headline('[정치쇼] 박지원')
+        self.assertGreater(len(tokens(hub['title'])), MAX_LEAD_WORDS)
+        for event in event_candidates(HEADLINES, limit=50):
+            self.assertLessEqual(len(tokens(event['lead']['title'])), MAX_LEAD_WORDS)
 
-    def test_the_event_a_recent_short_covered_comes_first(self):
+    def test_the_real_events_all_three_sides_covered_are_found(self):
+        titles = ' | '.join(leads(event_candidates(HEADLINES, limit=12)))
+        for phrase in ('한준호 임명 강행 기류', '한국 주식시장 저평가', '유승민 딸, 교수임용', '마이애미 도착', '강유정 문체부 장관 후보자',
+                       '지지율 33.2%', '구미 3개 대학'):
+            self.assertIn(phrase, titles)
+
+    def test_an_interview_that_touches_five_topics_is_not_an_event(self):
+        """The 12-14 finder paired a talk-show headline with a poll and a Blue House reaction: three different events."""
+        hub = headline('[정치쇼] 박지원')
+        self.assertNotIn(hub['title'], leads(event_candidates(HEADLINES, limit=50)))
+
+    def test_two_different_hearings_that_share_only_the_words_adopt_and_walk_out_are_not_one_event(self):
+        """'청문보고서 채택…국힘 퇴장' is the headline of two ministers' hearings; the hot-topic words do not make one event."""
+        lead = headline('한준호 행안장관 후보 인사청문보고서 與주도 채택…국힘 퇴장(종합)')
+        self.assertNotIn(lead['title'], leads(event_candidates(HEADLINES, limit=50)))
+
+    def test_every_event_pairs_headlines_that_share_rare_words_with_the_lead(self):
+        for event in event_candidates(HEADLINES, limit=12):
+            self.assertGreaterEqual(event['nearest'], 9.0)
+            for kind in ('left', 'right'):
+                shared = tokens(event['lead']['title']) & tokens(event['by_side'][kind][0]['title'])
+                self.assertGreaterEqual(len(shared), 2, (event['lead']['title'], event['by_side'][kind][0]['title']))
+
+    def test_the_event_a_recent_short_covered_comes_first_then_the_most_coherent(self):
+        self.assertIn('한국 주식시장 저평가', event_candidates(HEADLINES)[0]['lead']['title'])        # no short: the most coherent event
         shorts = [dict(video_id='v1', headline='이 대통령 지지율 33.2% 취임 후 최저 기록')]
-        first, _ = event_candidates(self.rows(), shorts)[0]
-        self.assertEqual(first['title'], WIRE_POLL['title'])
-        first, _ = event_candidates(self.rows(), [])[0]
-        self.assertNotEqual(first['title'], WIRE_G20['title'])
+        first = event_candidates(HEADLINES, shorts)[0]
+        self.assertIn('지지율 33.2%', first['lead']['title'])
+        self.assertEqual(first['linked'], shorts)
+        self.assertEqual(event_candidates(HEADLINES)[0]['linked'], [])
+        by_coherence = [e['nearest'] for e in event_candidates(HEADLINES, limit=12) if not e['linked']]
+        self.assertEqual(by_coherence, sorted(by_coherence, reverse=True))
 
-    def test_each_side_lists_its_closest_headline_first_and_the_lead_is_not_listed_as_its_own_side(self):
-        (lead, by_side), *_ = [c for c in event_candidates(self.rows()) if c[0] is WIRE_YOO]
-        self.assertEqual({a['name'] for a in by_side['left']}, {'경향신문 정치', '오마이뉴스 정치'})
-        self.assertEqual({a['name'] for a in by_side['right']}, {'조선일보 정치', '국민일보 정치'})
-        self.assertNotIn(WIRE_YOO, by_side['wire'])
+    def test_a_short_about_something_else_is_not_linked(self):
+        shorts = [dict(video_id='v2', headline='서영교 방중 취소 논란 확산')]
+        self.assertTrue(all(not event['linked'] for event in event_candidates(HEADLINES, shorts, limit=12)))
 
-    def test_two_wire_headlines_of_one_event_make_one_candidate(self):
-        twin = row('뉴시스 정치', '감사원 "유승민 딸 교수 임용 부정청탁" 결론, 임용취소는 요구 안 해', 'wire', weight=.9)
-        candidates = event_candidates(self.rows() + [twin])
-        yoo = [lead for lead, _ in candidates if '유승민' in lead['title']]
-        self.assertEqual(len(yoo), 1)
+    def test_each_side_lists_its_closest_headline_first_and_never_the_lead_itself(self):
+        event = [e for e in event_candidates(HEADLINES, limit=12) if '유승민' in e['lead']['title']][0]
+        self.assertIn('국민일보', event['by_side']['right'][0]['name'])
+        self.assertNotIn(event['lead']['url'], [a['url'] for a in event['by_side']['wire']])
 
-    def test_fifty_wire_headlines_do_not_crowd_out_the_two_readings(self):
-        """The 12-14 collect() kept the 54 heaviest rows, all of them wire agencies, and the format found nothing."""
+    def test_several_wire_headlines_of_one_event_make_one_candidate(self):
+        found = leads(event_candidates(HEADLINES, limit=50))
+        self.assertEqual(sum('강유정' in title for title in found), 1)
+
+    def test_a_crowd_of_unrelated_wire_headlines_changes_nothing(self):
         crowd = [row('연합뉴스 정치', f'전혀 다른 기사 {n}번째 주제 {n * 7} 이야기', 'wire', weight=1.0) for n in range(60)]
-        found = event_candidates(crowd + [WIRE_YOO, LEFT_YOO, RIGHT_YOO])
-        self.assertEqual([lead['title'] for lead, _ in found], [WIRE_YOO['title']])
+        self.assertEqual(sorted(leads(event_candidates(HEADLINES + crowd, limit=12))), sorted(leads(event_candidates(HEADLINES, limit=12))))
 
-    def test_an_event_without_a_progressive_outlet_is_not_a_candidate_either(self):
-        found = event_candidates([WIRE_RIGHT_ONLY, RIGHT_RIGHT_ONLY])
-        self.assertEqual(found, [])
+    def test_an_event_without_a_progressive_or_without_a_conservative_outlet_is_not_a_candidate(self):
+        wire = row('연합뉴스 정치', '감사원 유승민 딸 교수 임용 부정청탁 결론', 'wire', weight=1.0)
+        right = row('조선일보 정치', '감사원 유승민 딸 교수 채용 공정성 훼손', 'right')
+        left = row('경향신문 정치', '유승민 딸 교수 임용 감사원 결과에 정치보복 반발', 'left')
+        self.assertEqual(event_candidates([wire, right]), [])
+        self.assertEqual(event_candidates([wire, left]), [])
+        self.assertEqual(len(event_candidates([wire, left, right])), 1)
 
     def test_the_limit_caps_the_candidates(self):
-        self.assertEqual(len(event_candidates(self.rows(), limit=1)), 1)
+        self.assertEqual(len(event_candidates(HEADLINES, limit=2)), 2)
 
 
 class FetchingOnlyTheChosenEvent(unittest.TestCase):
     def candidates(self):
-        return event_candidates([WIRE_YOO, LEFT_YOO, LEFT_YOO_2, RIGHT_YOO, RIGHT_YOO_2, WIRE_POLL, LEFT_POLL, RIGHT_POLL])
+        return event_candidates(HEADLINES, limit=3)
 
     def test_the_first_event_whose_three_sides_all_have_text_is_returned_with_the_text(self):
-        got = gather(self.candidates(), lambda url: 'text of ' + url)
+        candidates = self.candidates()
+        event, got = gather(candidates, lambda url: 'text of ' + url)
+        self.assertEqual(event['lead']['url'], candidates[0]['lead']['url'])
         self.assertEqual({side(a) for a in got}, {'wire', 'left', 'right'})
         self.assertTrue(all(a['body'] == 'text of ' + a['url'] for a in got))
         self.assertLessEqual(sum(side(a) == 'left' for a in got), 2)
-        self.assertEqual(len({a['name'] for a in got if side(a) == 'left'}), sum(side(a) == 'left' for a in got))   # distinct outlets
+        for kind in ('left', 'right'):
+            names = [a['name'] for a in got if side(a) == kind]
+            self.assertEqual(len(names), len(set(names)))                           # distinct outlets
 
     def test_an_unreadable_page_is_skipped_and_the_next_headline_of_that_side_is_used(self):
-        unreadable = {LEFT_YOO['url'], RIGHT_YOO['url']}
-        got = gather(self.candidates(), lambda url: '' if url in unreadable else 'text')
-        self.assertNotIn(LEFT_YOO['url'], {a['url'] for a in got})
-        self.assertIn(LEFT_YOO_2['url'], {a['url'] for a in got})
-        self.assertIn(RIGHT_YOO_2['url'], {a['url'] for a in got})
+        event = self.candidates()[0]
+        first_right = event['by_side']['right'][0]['url']
+        _, got = gather([event], lambda url: '' if url == first_right else 'text')
+        urls = {a['url'] for a in got}
+        self.assertNotIn(first_right, urls)
+        self.assertEqual({side(a) for a in got}, {'wire', 'left', 'right'})
+
+    def test_when_the_lead_cannot_be_read_another_wire_report_of_the_event_stands_in(self):
+        event = [e for e in event_candidates(HEADLINES, limit=12) if len(e['by_side']['wire']) >= 1][0]
+        lead_url = event['lead']['url']
+        _, got = gather([event], lambda url: '' if url == lead_url else 'text')
+        self.assertNotIn(lead_url, {a['url'] for a in got})
+        self.assertTrue(any(side(a) == 'wire' for a in got))
 
     def test_an_event_with_a_side_that_never_yields_text_gives_way_to_the_next_event(self):
-        right = {RIGHT_YOO['url'], RIGHT_YOO_2['url']}
-        got = gather(self.candidates(), lambda url: '' if url in right else 'text')
+        first, second = self.candidates()[:2]
+        blind = {a['url'] for a in first['by_side']['right']}
+        chosen, got = gather([first, second], lambda url: '' if url in blind else 'text')
+        self.assertIs(chosen, second)
         self.assertTrue(got)
-        self.assertIn(WIRE_POLL['url'], {a['url'] for a in got})
-
-    def test_two_headlines_of_one_outlet_are_one_voice(self):
-        candidates = event_candidates([WIRE_YOO, LEFT_YOO, RIGHT_YOO, RIGHT_YOO_DUP, RIGHT_YOO_2])
-        got = gather(candidates, lambda url: 'text')
-        right = [a['name'] for a in got if side(a) == 'right']
-        self.assertEqual(sorted(right), ['국민일보 정치', '조선일보 정치'])
-
-    def test_at_most_two_outlets_speak_for_each_side(self):
-        candidates = event_candidates([WIRE_YOO, LEFT_YOO, LEFT_YOO_2, LEFT_YOO_3, RIGHT_YOO])
-        got = gather(candidates, lambda url: 'text')
-        self.assertEqual(sum(side(a) == 'left' for a in got), 2)
 
     def test_nothing_is_returned_when_no_event_can_be_read(self):
-        self.assertEqual(gather(self.candidates(), lambda url: ''), [])
-        self.assertEqual(gather([], lambda url: 'text'), [])
+        self.assertEqual(gather(self.candidates(), lambda url: ''), (None, []))
+        self.assertEqual(gather([], lambda url: 'text'), (None, []))
+
+    def test_two_headlines_of_one_outlet_are_one_voice(self):
+        event = self.candidates()[0]
+        twin = dict(event['by_side']['right'][0], url='https://example.org/twin', title=event['by_side']['right'][0]['title'] + ' 속보')
+        event = dict(event, by_side=dict(event['by_side'], right=[event['by_side']['right'][0], twin] + event['by_side']['right'][1:]))
+        _, got = gather([event], lambda url: 'text')
+        names = [a['name'] for a in got if side(a) == 'right']
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_at_most_two_outlets_speak_for_each_side(self):
+        event = self.candidates()[0]
+        many = [dict(event['by_side']['left'][0], name=f'매체{n}', url=f'https://example.org/m{n}') for n in range(5)]
+        event = dict(event, by_side=dict(event['by_side'], left=many))
+        _, got = gather([event], lambda url: 'text')
+        self.assertEqual(sum(side(a) == 'left' for a in got), 2)
 
     def test_only_a_handful_of_pages_are_fetched_per_side(self):
-        many = [row(f'매체{n}', f'감사원 유승민 딸 교수 임용 부정청탁 {n}', 'left') for n in range(10)]
-        candidates = event_candidates([WIRE_YOO, RIGHT_YOO] + many)
+        event = self.candidates()[0]
+        many = [dict(event['by_side']['left'][0], name=f'매체{n}', url=f'https://example.org/m{n}') for n in range(12)]
+        event = dict(event, by_side=dict(event['by_side'], left=many))
         calls = []
-        gather(candidates, lambda url: calls.append(url) or '')
+        gather([event], lambda url: calls.append(url) or '')
         self.assertLessEqual(len(calls), 1 + 4 + 4)
 
-    def test_find_event_returns_the_three_stories_with_their_roles(self):
-        found = find_event([], [WIRE_YOO, LEFT_YOO, RIGHT_YOO], lambda url: '본문입니다. ' * 80)
+    def test_find_event_returns_the_three_stories_with_their_roles_and_the_text(self):
+        shorts = [dict(video_id='v1', headline='이 대통령 지지율 33.2% 취임 후 최저 기록')]
+        found = find_event(shorts, HEADLINES, lambda url: '본문입니다. ' * 80)
         self.assertEqual([s['role'] for s in found['stories']], ['facts', 'left', 'right'])
-        self.assertEqual(found['topic'], WIRE_YOO['title'])
-        self.assertIsNone(find_event([], [WIRE_YOO, LEFT_YOO], lambda url: '본문'))               # no conservative outlet
-        self.assertIsNone(find_event([], [WIRE_YOO, LEFT_YOO, RIGHT_YOO], lambda url: ''))
+        self.assertIn('지지율 33.2%', found['topic'])
+        self.assertEqual(found['shorts'], shorts)
+        self.assertTrue(all(src['body'] for story in found['stories'] for src in story['sources']))
+        self.assertEqual(found['stories'][0]['sources'][0]['title'], found['topic'])
+        self.assertIsNone(find_event([], HEADLINES, lambda url: ''))
+        self.assertIsNone(find_event([], [r for r in HEADLINES if side(r) != 'right'], lambda url: 'text'))
+
+
+class TheLiveFinderFeedsTheTwoReadings(unittest.TestCase):
+    """daily.viewpoint_stories() with the feeds and the pages replaced by the 12-14 headlines."""
+    SHORTS = [dict(video_id='v1', headline='이 대통령 지지율 33.2% 취임 후 최저 기록')]
+
+    def live(self, rows=None, text=lambda url: '본문입니다. ' * 80, shorts=None):
+        with patch('longform_system.daily.headline_rows', return_value=HEADLINES if rows is None else rows) as feeds, \
+                patch('longform_system.daily.article_text', side_effect=text) as pages, \
+                patch('longform_system.daily.recent_shorts', return_value=self.SHORTS if shorts is None else shorts):
+            return daily.viewpoint_stories(), feeds, pages
+
+    def test_without_articles_the_day_s_headlines_are_read_and_only_the_chosen_event_s_pages_fetched(self):
+        stories, feeds, pages = self.live()
+        feeds.assert_called_once_with()
+        self.assertEqual([s['role'] for s in stories], ['facts', 'left', 'right'])
+        self.assertIn('지지율 33.2%', stories[0]['topic'])
+        self.assertEqual(stories[0]['linked_shorts'], self.SHORTS)
+        self.assertLessEqual(pages.call_count, 1 + 4 + 4)                     # not the 263 pages of the day
+
+    def test_articles_a_caller_already_holds_are_used_and_the_feeds_are_not_read(self):
+        with patch('longform_system.daily.headline_rows') as feeds, patch('longform_system.daily.recent_shorts', return_value=[]):
+            self.assertIsNone(daily.viewpoint_stories([]))
+        feeds.assert_not_called()
+
+    def test_no_event_with_all_three_sides_means_the_briefing(self):
+        stories, _, _ = self.live(rows=[r for r in HEADLINES if side(r) != 'right'])
+        self.assertIsNone(stories)
+
+    def test_pages_that_cannot_be_read_mean_the_briefing(self):
+        stories, _, pages = self.live(text=lambda url: '')
+        self.assertIsNone(stories)
+        self.assertTrue(pages.called)
+
+    def test_a_failing_feed_never_costs_the_day_its_video(self):
+        with patch('longform_system.daily.headline_rows', side_effect=OSError('network is down')), \
+                patch('longform_system.daily.recent_shorts', return_value=[]):
+            self.assertIsNone(daily.viewpoint_stories())
 
 
 class WhoMayBuildTheTwoReadings(unittest.TestCase):

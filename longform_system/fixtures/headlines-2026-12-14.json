@@ -1,0 +1,2106 @@
+[
+{
+"name": "조선일보 정치",
+"title": "조희대 탄핵해 놓고 방중하려던 서영교, 논란 일자 취소",
+"lean": "right",
+"published": "2026-12-12T14:00:11+09:00",
+"weight": 0.7,
+"url": "https://example.org/0"
+},
+{
+"name": "경향신문 정치",
+"title": "민주당, 대학가 조희대 탄핵 반대 시국선언에 “취지 부합 안 해···정당한 견제 장치”",
+"lean": "left",
+"published": "2026-12-12T19:43:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/1"
+},
+{
+"name": "조선일보 정치",
+"title": "‘안동의 사위’ 英대사는 왜 러시아에 작심 발언했나",
+"lean": "right",
+"published": "2026-12-13T05:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/2"
+},
+{
+"name": "조선일보 정치",
+"title": "지식재산처의 NYT 전면 광고… 李대통령을 “남한 대통령” 표현",
+"lean": "right",
+"published": "2026-12-13T06:54:17+09:00",
+"weight": 0.7,
+"url": "https://example.org/3"
+},
+{
+"name": "국민일보 정치",
+"title": "“형님 한준호입니다” 문자…정면돌파 기류에 與 위기감 확산",
+"lean": "right",
+"published": "2026-12-13T10:04:35+09:00",
+"weight": 0.6,
+"url": "https://example.org/4"
+},
+{
+"name": "경향신문 정치",
+"title": "“행정수도 특별법 또 멈출라”···충청 4개 시·도지사, 여야 합의 촉구",
+"lean": "left",
+"published": "2026-12-13T10:14:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/5"
+},
+{
+"name": "국민일보 정치",
+"title": "[단독 인터뷰] ‘진위’ 논란 고교 학생회 “시국선언문 삭제 않겠다”",
+"lean": "right",
+"published": "2026-12-13T10:19:02+09:00",
+"weight": 0.6,
+"url": "https://example.org/6"
+},
+{
+"name": "경향신문 정치",
+"title": "이 대통령 “진영과 이기심 매달려 허위사실 선동…엄벌해야 할 중대 사회악”",
+"lean": "left",
+"published": "2026-12-13T10:42:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/7"
+},
+{
+"name": "국민일보 정치",
+"title": "한준호 “‘스폰서 의혹’ 등 허위사실 유포에 책임 물을 것”",
+"lean": "right",
+"published": "2026-12-13T10:42:39+09:00",
+"weight": 0.6,
+"url": "https://example.org/8"
+},
+{
+"name": "경향신문 정치",
+"title": "“G20 정상회의 인천으로”···충청·전북과 맞손 등 유치 총력전",
+"lean": "left",
+"published": "2026-12-13T10:43:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/9"
+},
+{
+"name": "경향신문 정치",
+"title": "한준호 “허위사실 만들어 퍼뜨리면 상응 책임 물을 것”",
+"lean": "left",
+"published": "2026-12-13T10:48:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/10"
+},
+{
+"name": "국민일보 정치",
+"title": "장동혁 “헌재소장 형이 민주당 의원…형이 보낸 탄핵안 동생이 판결”",
+"lean": "right",
+"published": "2026-12-13T11:01:11+09:00",
+"weight": 0.6,
+"url": "https://example.org/11"
+},
+{
+"name": "국민일보 정치",
+"title": "G20 불참 선언했던 푸틴, 화상으로 회의 참석하나",
+"lean": "right",
+"published": "2026-12-13T11:16:10+09:00",
+"weight": 0.6,
+"url": "https://example.org/12"
+},
+{
+"name": "국민일보 정치",
+"title": "오세훈 “李 유불리 따져 헌법 유린⋯탄핵소추는 독재”",
+"lean": "right",
+"published": "2026-12-13T11:37:22+09:00",
+"weight": 0.6,
+"url": "https://example.org/13"
+},
+{
+"name": "경향신문 정치",
+"title": "[경향포토] 오세훈 서울시장 조희대 탄핵규탄 1인시위",
+"lean": "left",
+"published": "2026-12-13T11:41:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/14"
+},
+{
+"name": "조선일보 정치",
+"title": "오세훈 1인 시위 “탄핵 찬성 169명, 독재 내란 부역”",
+"lean": "right",
+"published": "2026-12-13T11:41:52+09:00",
+"weight": 0.7,
+"url": "https://example.org/15"
+},
+{
+"name": "경향신문 정치",
+"title": "주진우, 조희대 탄핵 반대 서명운동 개시···“숫자로 국민의 분노 보여주겠다”",
+"lean": "left",
+"published": "2026-12-13T11:56:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/16"
+},
+{
+"name": "국민일보 정치",
+"title": "이재명·한준호, 나란히 ‘허위 선동’에 경고글",
+"lean": "right",
+"published": "2026-12-13T11:56:51+09:00",
+"weight": 0.6,
+"url": "https://example.org/17"
+},
+{
+"name": "국민일보 정치",
+"title": "서울대, ‘대법원장 탄핵’ 반발 성명⋯‘대학 시국선언 지도’ 까지 등장",
+"lean": "right",
+"published": "2026-12-13T13:36:08+09:00",
+"weight": 0.6,
+"url": "https://example.org/18"
+},
+{
+"name": "경향신문 정치",
+"title": "인천공항 5단계 ‘제외’에 반발 확산···인천 영종구 “국가 경쟁력 공백 초래”",
+"lean": "left",
+"published": "2026-12-13T13:40:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/19"
+},
+{
+"name": "경향신문 정치",
+"title": "1인 시위 나선 오세훈 “탄핵 찬성한 169명···독재 부역 책임져야”",
+"lean": "left",
+"published": "2026-12-13T13:49:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/20"
+},
+{
+"name": "국민일보 정치",
+"title": "김대식 의원, 사상역 침수 예방 등 5개 사업 특교세 16억 확보",
+"lean": "right",
+"published": "2026-12-13T14:13:24+09:00",
+"weight": 0.6,
+"url": "https://example.org/21"
+},
+{
+"name": "경향신문 정치",
+"title": "홍익표 “북·미 대화 단기간 내 쉽지 않아…북한, 남북 우발적 충돌 경계”",
+"lean": "left",
+"published": "2026-12-13T14:29:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/22"
+},
+{
+"name": "국민일보 정치",
+"title": "1인 시위 나선 오세훈⋯‘대법원장 탄핵은 독재’",
+"lean": "right",
+"published": "2026-12-13T15:04:04+09:00",
+"weight": 0.6,
+"url": "https://example.org/23"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "충청권 시도지사, 행정수도 특별법 여야 합의 촉구",
+"lean": "left",
+"published": "2026-12-13T15:05:18+09:00",
+"weight": 0.6,
+"url": "https://example.org/24"
+},
+{
+"name": "국민일보 정치",
+"title": "“실용 세대, 정당 선택 기준은 ‘내게 뭘 해줄 것인가’⋯과거 얽매이면 수구정당” 모경종 의원 인터뷰",
+"lean": "right",
+"published": "2026-12-13T15:28:21+09:00",
+"weight": 0.6,
+"url": "https://example.org/25"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "김민석 \"당론은 당론\"... 당 내부 경고",
+"lean": "left",
+"published": "2026-12-13T15:32:19+09:00",
+"weight": 0.6,
+"url": "https://example.org/26"
+},
+{
+"name": "조선일보 정치",
+"title": "與, 대학가 시국선언에도...“잘못 알려진 왜곡 바로잡아야”",
+"lean": "right",
+"published": "2026-12-13T15:34:52+09:00",
+"weight": 0.7,
+"url": "https://example.org/27"
+},
+{
+"name": "국민일보 정치",
+"title": "“12·10 탄핵 내란” 계파불문 들끓는 범보수⋯총력 장외 여론전",
+"lean": "right",
+"published": "2026-12-13T15:48:49+09:00",
+"weight": 0.6,
+"url": "https://example.org/28"
+},
+{
+"name": "경향신문 정치",
+"title": "[단독]민주당 초선 일부, ‘한준호 임명 촉구 연명’ 초안 올렸다가 반대 의견에 삭제",
+"lean": "left",
+"published": "2026-12-13T16:00:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/29"
+},
+{
+"name": "국민일보 정치",
+"title": "“자유의견엔 지켜야할 선 있다” 정치 명운 건 與, 曺탄핵 전방위 방어 돌입",
+"lean": "right",
+"published": "2026-12-13T16:11:25+09:00",
+"weight": 0.6,
+"url": "https://example.org/30"
+},
+{
+"name": "경향신문 정치",
+"title": "이 대통령, 한준호 임명 기류…부정 여론과 범여권 내부 반발이 최종 변수",
+"lean": "left",
+"published": "2026-12-13T16:18:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/31"
+},
+{
+"name": "국민일보 정치",
+"title": "“중대한 불법·비리는 없었다” 與 의원들, 한준호 임명 촉구",
+"lean": "right",
+"published": "2026-12-13T16:18:05+09:00",
+"weight": 0.6,
+"url": "https://example.org/32"
+},
+{
+"name": "국민일보 정치",
+"title": "“형이 발의 참여한 曺탄핵안, 동생이 심판” 野 제척 사유 주장 현실은",
+"lean": "right",
+"published": "2026-12-13T16:20:01+09:00",
+"weight": 0.6,
+"url": "https://example.org/33"
+},
+{
+"name": "경향신문 정치",
+"title": "“여론 최악” 지지율 20% 찍을까…청문회 후 더 나빠진 한준호 여론에 여당 내에서도 비토론",
+"lean": "left",
+"published": "2026-12-13T16:26:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/34"
+},
+{
+"name": "조선일보 정치",
+"title": "李, G20 순방 출국… 트럼프와 회담 성사 주목",
+"lean": "right",
+"published": "2026-12-13T16:44:23+09:00",
+"weight": 0.7,
+"url": "https://example.org/35"
+},
+{
+"name": "경향신문 정치",
+"title": "국민의힘, 조희대 탄핵 반대 총력전…헌재 각하 시나리오도 미리 비판",
+"lean": "left",
+"published": "2026-12-13T16:45:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/36"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "이재관 의원, 2026년 하반기 행안부 특별교부세 22억 원 확보",
+"lean": "left",
+"published": "2026-12-13T16:45:30+09:00",
+"weight": 0.6,
+"url": "https://example.org/37"
+},
+{
+"name": "조선일보 정치",
+"title": "해외선 가상화폐 털고 내부선 주민 전자지갑 관리… 北의 두 얼굴 AI",
+"lean": "right",
+"published": "2026-12-13T16:51:54+09:00",
+"weight": 0.7,
+"url": "https://example.org/38"
+},
+{
+"name": "국민일보 정치",
+"title": "[단독] 한준호 임명 촉구 동참한 與 초선은 10명…단체방선 “당이 나설 일 아냐”",
+"lean": "right",
+"published": "2026-12-13T17:05:28+09:00",
+"weight": 0.6,
+"url": "https://example.org/39"
+},
+{
+"name": "경향신문 정치",
+"title": "한·미 정상, G20에서 만나 핵추진잠수함·전작권 담판볼까",
+"lean": "left",
+"published": "2026-12-13T17:09:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/40"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "한준호 임명 수순?... '함께하는 민주당 의원 일동' 회견",
+"lean": "left",
+"published": "2026-12-13T17:09:08+09:00",
+"weight": 0.6,
+"url": "https://example.org/41"
+},
+{
+"name": "경향신문 정치",
+"title": "이 대통령, G20 참석차 미국·페루 순방길…트럼프와 정상회담 열릴까?",
+"lean": "left",
+"published": "2026-12-13T17:10:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/42"
+},
+{
+"name": "경향신문 정치",
+"title": "한준호 “허위사실 만들어 퍼뜨리면 상응 책임 물을 것”…자진 사퇴 거부 시사",
+"lean": "left",
+"published": "2026-12-13T17:28:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/43"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "국힘, 헌재판관 압박 \"김상환·오영준, 결단하라\"",
+"lean": "left",
+"published": "2026-12-13T17:38:48+09:00",
+"weight": 0.6,
+"url": "https://example.org/44"
+},
+{
+"name": "경향신문 정치",
+"title": "대학가 ‘탄핵 규탄’ 시국선언에 여당 당혹…“당론은 당론” 내부 입단속 나선 김민석",
+"lean": "left",
+"published": "2026-12-13T17:40:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/45"
+},
+{
+"name": "국민일보 정치",
+"title": "靑 “한준호 청문회 문자 상대방, 청와대 관계자 아니다”",
+"lean": "right",
+"published": "2026-12-13T18:04:20+09:00",
+"weight": 0.6,
+"url": "https://example.org/46"
+},
+{
+"name": "경향신문 정치",
+"title": "청와대 “한준호와 ‘청문회날 문자’ 오간 상대방, 청와대 관계자 누구도 아니다”",
+"lean": "left",
+"published": "2026-12-13T18:13:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/47"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "G20 출국 대통령 향해 장동혁 \"아무 말 말고 셀카나 찍고 오라\"",
+"lean": "left",
+"published": "2026-12-13T18:49:20+09:00",
+"weight": 0.6,
+"url": "https://example.org/48"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "청 \"어느 누구도 한준호 후보자와 문자 없었다\"",
+"lean": "left",
+"published": "2026-12-13T18:59:58+09:00",
+"weight": 0.6,
+"url": "https://example.org/49"
+},
+{
+"name": "동아일보 정치",
+"title": "26분차 ‘허위사실 비판’ SNS 李·한준호…장관 임명 강행하나",
+"lean": "right",
+"published": "2026-12-13T19:35:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/50"
+},
+{
+"name": "동아일보 정치",
+"title": "李 “부동산 불법 투기 전수조사…전담기구 설치-투기이익 이상 환수”",
+"lean": "right",
+"published": "2026-12-13T19:44:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/51"
+},
+{
+"name": "동아일보 정치",
+"title": "‘남한’ 뉴욕타임스 광고 논란에 “직접 제작 홍보물엔 공식 국호”",
+"lean": "right",
+"published": "2026-12-13T20:10:08+09:00",
+"weight": 0.7,
+"url": "https://example.org/52"
+},
+{
+"name": "경향신문 정치",
+"title": "메가프로젝트 등 한국의 성장 경험 공유…페루 첫 공식 방문도",
+"lean": "left",
+"published": "2026-12-13T20:42:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/53"
+},
+{
+"name": "경향신문 정치",
+"title": "홍익표 “북·미 대화, 단기간 내 성사되기는 쉽지 않아 보여”",
+"lean": "left",
+"published": "2026-12-13T20:42:01+09:00",
+"weight": 0.7,
+"url": "https://example.org/54"
+},
+{
+"name": "경향신문 정치",
+"title": "핵추진잠수함·전작권 전환, 트럼프 만나면 속도 붙을까",
+"lean": "left",
+"published": "2026-12-13T20:43:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/55"
+},
+{
+"name": "국민일보 정치",
+"title": "“잘하고 계세요♡” 한준호 문자 누구? 청와대 “우리 아니다”",
+"lean": "right",
+"published": "2026-12-13T20:43:17+09:00",
+"weight": 0.6,
+"url": "https://example.org/56"
+},
+{
+"name": "경향신문 정치",
+"title": "한준호 방어하는 여당…“20%대 지지율 땐 위험” 물밑선 ‘비토’",
+"lean": "left",
+"published": "2026-12-13T20:51:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/57"
+},
+{
+"name": "경향신문 정치",
+"title": "한준호 “감당해야 할 책임은 제 몫…스폰서 의혹 등엔 반드시 책임 추궁”",
+"lean": "left",
+"published": "2026-12-13T20:51:01+09:00",
+"weight": 0.7,
+"url": "https://example.org/58"
+},
+{
+"name": "경향신문 정치",
+"title": "기자회견·서명운동·1인 시위…국힘 ‘탄핵 반대’ 여론 총력전",
+"lean": "left",
+"published": "2026-12-13T20:55:01+09:00",
+"weight": 0.7,
+"url": "https://example.org/59"
+},
+{
+"name": "경향신문 정치",
+"title": "이 대통령, 한준호 행안부 장관 임명 강행 기류",
+"lean": "left",
+"published": "2026-12-13T21:14:01+09:00",
+"weight": 0.7,
+"url": "https://example.org/60"
+},
+{
+"name": "경향신문 정치",
+"title": "“이렇게 일어날 줄은” 여, 탄핵 역풍에 당혹",
+"lean": "left",
+"published": "2026-12-13T21:14:02+09:00",
+"weight": 0.7,
+"url": "https://example.org/61"
+},
+{
+"name": "동아일보 정치",
+"title": "김민석, 최고위원 7명과 만찬…‘당내 갈등’ 직접 수습나서",
+"lean": "right",
+"published": "2026-12-13T21:57:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/62"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "\"대학가 생각 바뀔 것\"…\"학생들 용기에 경의\"",
+"lean": "wire",
+"published": "2026-12-13T22:43:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/63"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "26분 간격 '허위사실 경고'…임명 강행 수순?",
+"lean": "wire",
+"published": "2026-12-13T22:52:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/64"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "'임명 촉구' 공개 엄호…\"탄핵과 겹쳐 쓰나미\" 우려도",
+"lean": "wire",
+"published": "2026-12-13T22:55:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/65"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "민주당, 최민희 재심 앞두고 지도부 만찬…\"소통 필요성 공감\"",
+"lean": "wire",
+"published": "2026-12-13T23:41:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/66"
+},
+{
+"name": "조선일보 정치",
+"title": "트럼프 “李 만날 것”… 원잠·전작권 논의할 듯",
+"lean": "right",
+"published": "2026-12-14T00:48:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/67"
+},
+{
+"name": "조선일보 정치",
+"title": "靑 “설 연휴 때 지역화폐 푼다” 현금으로 민심 달래기",
+"lean": "right",
+"published": "2026-12-14T00:49:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/68"
+},
+{
+"name": "조선일보 정치",
+"title": "대학가 시국선언에… 與 “왜곡 바로잡아야”",
+"lean": "right",
+"published": "2026-12-14T00:50:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/69"
+},
+{
+"name": "조선일보 정치",
+"title": "곽상언 “입법·행정권 가진 與의 사법수장 탄핵… 국가권력 통째로 쥐는 것”",
+"lean": "right",
+"published": "2026-12-14T00:52:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/70"
+},
+{
+"name": "조선일보 정치",
+"title": "靑 “한준호 결정적 한방 없어”… 李대통령, 임명 강행 기류",
+"lean": "right",
+"published": "2026-12-14T00:53:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/71"
+},
+{
+"name": "조선일보 정치",
+"title": "‘보복 탄핵’에 인사 참사… 대통령 지지율 35% 최저 추락",
+"lean": "right",
+"published": "2026-12-14T03:00:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/72"
+},
+{
+"name": "조선일보 정치",
+"title": "실세 서던 ‘백두혈통 공주’가 김주애 뒤 엑스트라로",
+"lean": "right",
+"published": "2026-12-14T03:00:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/73"
+},
+{
+"name": "동아일보 정치",
+"title": "[단독]20년만에 받은 6·25 국군포로의 메시지",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/74"
+},
+{
+"name": "동아일보 정치",
+"title": "‘曺 탄핵심판’ 시간표, 3가지 변수에 달렸다",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/75"
+},
+{
+"name": "동아일보 정치",
+"title": "‘김만배 금품’ 前한겨레-중앙일보 간부 1심 실형",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/76"
+},
+{
+"name": "동아일보 정치",
+"title": "“세계주의 시대 끝났다” 다자협력 G20 흔드는 美",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/77"
+},
+{
+"name": "동아일보 정치",
+"title": "韓배치 스트라이커여단 ‘다영역 임무’ 강화… 中견제 활용 위한 전략적 유연성 확대 포석",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/78"
+},
+{
+"name": "동아일보 정치",
+"title": "국힘 “김상환 헌재소장 이해충돌 소지” 압박",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/79"
+},
+{
+"name": "동아일보 정치",
+"title": "김민석, 與 최고위원들과 만찬 회동… “현안 허심탄회 논의” 갈등 해소 모색",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/80"
+},
+{
+"name": "동아일보 정치",
+"title": "딸 주애 앞에서… 소주 맛보는 김정은",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/81"
+},
+{
+"name": "동아일보 정치",
+"title": "버티는 한준호… 李 “허위선동 엄벌” 26분뒤 “책임 묻겠다” 동조",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/82"
+},
+{
+"name": "동아일보 정치",
+"title": "범여 5당 “탄핵 않는게 책무 방기, 대학가에 더 설명”",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/83"
+},
+{
+"name": "동아일보 정치",
+"title": "서울대 학생회 “민주주의 절제 잃어” 曺탄핵 반대… 일부선 “찬성”",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/84"
+},
+{
+"name": "동아일보 정치",
+"title": "탄핵심판 재판장은 헌재소장이 맡아… 증거조사 담당할 ‘수명재판관’ 곧 지정",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/85"
+},
+{
+"name": "동아일보 정치",
+"title": "헌재, 박근혜 탄핵때 11일만에 첫 준비기일 지정… 尹은 이틀 걸려",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/86"
+},
+{
+"name": "동아일보 정치",
+"title": "홍익표, ‘북핵 방어용인가 공격용인가’ 질문에 “의도 따라 결정”",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/87"
+},
+{
+"name": "동아일보 정치",
+"title": "李, 부동산투기 전담기구로 전수조사 예고 “이익 이상 환수할것”",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/88"
+},
+{
+"name": "동아일보 정치",
+"title": "李, 이틀간 G20 회의 참석… 트럼프와 정상회담 여부 주목",
+"lean": "right",
+"published": "2026-12-14T04:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/89"
+},
+{
+"name": "조선일보 정치",
+"title": "육군 대 해군, 사생결단의 대결… 미군이 합동성을 높이는 방법",
+"lean": "right",
+"published": "2026-12-14T04:36:28+09:00",
+"weight": 0.7,
+"url": "https://example.org/90"
+},
+{
+"name": "국민일보 정치",
+"title": "트럼프 “李 대통령 만날 것⋯좋은 관계”",
+"lean": "right",
+"published": "2026-12-14T05:16:07+09:00",
+"weight": 0.6,
+"url": "https://example.org/91"
+},
+{
+"name": "조선일보 정치",
+"title": "트럼프, G20 이후 ‘실무 방문’ 일정 소화… 한미 정상 간 논의 주목",
+"lean": "right",
+"published": "2026-12-14T05:21:06+09:00",
+"weight": 0.7,
+"url": "https://example.org/92"
+},
+{
+"name": "동아일보 정치",
+"title": "오늘 행안위 전체회의…與, 한준호 인사청문보고서 채택할 듯",
+"lean": "right",
+"published": "2026-12-14T06:27:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/93"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "\"허위사실 책임 묻겠다\"…임명 강행하나",
+"lean": "wire",
+"published": "2026-12-14T06:33:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/94"
+},
+{
+"name": "동아일보 정치",
+"title": "감사원 “유승민, 서울대 동기 통해 딸 교수채용 청탁”",
+"lean": "right",
+"published": "2026-12-14T07:00:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/95"
+},
+{
+"name": "조선일보 정치",
+"title": "감사원 “인천대, 유승민 딸 교수 채용 때 공정성 훼손”",
+"lean": "right",
+"published": "2026-12-14T07:01:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/96"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "'임명 촉구' 공개 엄호…\"탄핵 겹쳐 쓰나미\" 우려도",
+"lean": "wire",
+"published": "2026-12-14T07:13:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/97"
+},
+{
+"name": "국민일보 정치",
+"title": "‘조희대 탄핵반대’ 대자보, 밤사이 무더기로 뜯겼다",
+"lean": "right",
+"published": "2026-12-14T07:15:05+09:00",
+"weight": 0.6,
+"url": "https://example.org/98"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "이 대통령, G20참석차 미국 마이애미 도착…첫 일정 동포간담회 주재",
+"lean": "wire",
+"published": "2026-12-14T07:39:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/99"
+},
+{
+"name": "국민일보 정치",
+"title": "감사원 “유승민, 딸 교수 지원사실 알리고 심사결과 미리 받아⋯청탁금지법 위반”",
+"lean": "right",
+"published": "2026-12-14T07:49:04+09:00",
+"weight": 0.6,
+"url": "https://example.org/100"
+},
+{
+"name": "동아일보 정치",
+"title": "이 대통령, 미국 마이애미 도착…G20 정상회의 참석",
+"lean": "right",
+"published": "2026-12-14T08:05:22+09:00",
+"weight": 0.7,
+"url": "https://example.org/101"
+},
+{
+"name": "경향신문 정치",
+"title": "‘유승민 딸’ 유담 교수 임용, 청탁금지법 위반…그런데도 ‘임용 취소’ 없는 이유는?",
+"lean": "left",
+"published": "2026-12-14T08:10:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/102"
+},
+{
+"name": "국민일보 정치",
+"title": "李 지지율, 33.2% 취임 후 최저⋯“조희대 탄핵·한준호 검증 여파”",
+"lean": "right",
+"published": "2026-12-14T08:19:13+09:00",
+"weight": 0.6,
+"url": "https://example.org/103"
+},
+{
+"name": "경향신문 정치",
+"title": "홍익표 통일장관 오늘 청문회…한준호·강유정 청문보고서 여당 주도 채택 전망",
+"lean": "left",
+"published": "2026-12-14T08:25:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/104"
+},
+{
+"name": "조선일보 정치",
+"title": "李지지율 33.2% 취임 후 최저…曺탄핵 다음날 일간 집계서 첫 20%대 급락",
+"lean": "right",
+"published": "2026-12-14T08:35:16+09:00",
+"weight": 0.7,
+"url": "https://example.org/105"
+},
+{
+"name": "조선일보 정치",
+"title": "황석영 “당 단합 위해 탄핵 꺼낸 듯…차라리 갈라서는 게 낫다”",
+"lean": "right",
+"published": "2026-12-14T08:40:26+09:00",
+"weight": 0.7,
+"url": "https://example.org/106"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "[정치쇼] 박지원 \"한준호 논란? 결정적 한 방 없어…대학가 시국선언? 조희대는 범죄자, 찬성 학생들도 있어\"",
+"lean": "wire",
+"published": "2026-12-14T08:44:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/107"
+},
+{
+"name": "경향신문 정치",
+"title": "유승민, ‘딸 임용 부정청탁’ 감사원 결과에 “기획된 정치보복…무죄 입증할 것”",
+"lean": "left",
+"published": "2026-12-14T08:45:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/108"
+},
+{
+"name": "동아일보 정치",
+"title": "유승민 “딸 임용 청탁? 불이익 없겠냐고 퇴직교수에 물어봤을 뿐”",
+"lean": "right",
+"published": "2026-12-14T08:48:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/109"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "감사원 \"유승민, 딸 교수 임용에 '부정청탁'\" 결론…임용취소 요구는 안 해",
+"lean": "wire",
+"published": "2026-12-14T08:55:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/110"
+},
+{
+"name": "동아일보 정치",
+"title": "국힘 “한준호 임명은 대국민 선전포고…李 즉시 철회하라”",
+"lean": "right",
+"published": "2026-12-14T08:56:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/111"
+},
+{
+"name": "국민일보 정치",
+"title": "李대통령 “한국 주식 너무 싸다…지금이 저가 매수 시점”",
+"lean": "right",
+"published": "2026-12-14T09:04:47+09:00",
+"weight": 0.6,
+"url": "https://example.org/112"
+},
+{
+"name": "조선일보 정치",
+"title": "李 “한국 주식, 지금이 가장 싸… 앞으로 개선될 것이라 자신”",
+"lean": "right",
+"published": "2026-12-14T09:06:20+09:00",
+"weight": 0.7,
+"url": "https://example.org/113"
+},
+{
+"name": "경향신문 정치",
+"title": "이 대통령 “한국 주식시장 저평가…지금 투자하는게 가장 싸다”",
+"lean": "left",
+"published": "2026-12-14T09:07:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/114"
+},
+{
+"name": "국민일보 정치",
+"title": "유승민 강력 반발 “딸 교수 채용에 청탁 없었다…정치보복”",
+"lean": "right",
+"published": "2026-12-14T09:07:29+09:00",
+"weight": 0.6,
+"url": "https://example.org/115"
+},
+{
+"name": "동아일보 정치",
+"title": "李, 외신 인터뷰서 “지금이 韓주식 가장 싸게 살수 있는 때”",
+"lean": "right",
+"published": "2026-12-14T09:10:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/116"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "한준호가 한 성분헌혈이 말초혈 조혈모세포 기증? '거짓'",
+"lean": "left",
+"published": "2026-12-14T09:16:43+09:00",
+"weight": 0.6,
+"url": "https://example.org/117"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "\"유승민 딸, 교수임용 1차 심사 6위→2위로…유승민 청탁금지법 위반\"",
+"lean": "wire",
+"published": "2026-12-14T09:18:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/118"
+},
+{
+"name": "동아일보 정치",
+"title": "강상엽 코트라 부사장, 러시아 통사에 34년 통상 노하우 담아 [우아한 라운지]",
+"lean": "right",
+"published": "2026-12-14T09:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/119"
+},
+{
+"name": "경향신문 정치",
+"title": "이 대통령 지지율 33.2%, 취임 후 최저…‘한준호 청문회 다음날’ 일간집계 20%대 첫 기록도[리얼미터]",
+"lean": "left",
+"published": "2026-12-14T09:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/120"
+},
+{
+"name": "국민일보 정치",
+"title": "“딸 교수 채용 때 전화” 감사원 VS 유승민 “기획된 정치 보복”",
+"lean": "right",
+"published": "2026-12-14T09:30:04+09:00",
+"weight": 0.6,
+"url": "https://example.org/121"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "\"미국에 200억 달러쯤은\"... 이건 패배주의다",
+"lean": "left",
+"published": "2026-12-14T09:31:06+09:00",
+"weight": 0.6,
+"url": "https://example.org/122"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "조희대 탄핵 소추, 서산서 엇갈린 '삼권분립' 해석",
+"lean": "left",
+"published": "2026-12-14T09:34:17+09:00",
+"weight": 0.6,
+"url": "https://example.org/123"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "장동혁 \"민주당 본인들 학생 운동만 영원한 훈장인가?\"",
+"lean": "wire",
+"published": "2026-12-14T09:37:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/124"
+},
+{
+"name": "국민일보 정치",
+"title": "李대통령 “韓 주식시장, 지금 가장 저렴…여전히 저평가”",
+"lean": "right",
+"published": "2026-12-14T09:37:30+09:00",
+"weight": 0.6,
+"url": "https://example.org/125"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "한준호 논란·조희대 탄핵 여파에 이 대통령 국정지지율 33.2%",
+"lean": "left",
+"published": "2026-12-14T09:38:34+09:00",
+"weight": 0.6,
+"url": "https://example.org/126"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "조희대 탄핵소추는 불가피, 국회는 '권력분립 원칙' 실현했다",
+"lean": "left",
+"published": "2026-12-14T09:42:39+09:00",
+"weight": 0.6,
+"url": "https://example.org/127"
+},
+{
+"name": "조선일보 정치",
+"title": "유승민, ‘딸 채용 청탁’ 감사 결과에 “기획된 정치보복, 청탁 없었다”",
+"lean": "right",
+"published": "2026-12-14T09:42:47+09:00",
+"weight": 0.7,
+"url": "https://example.org/128"
+},
+{
+"name": "경향신문 정치",
+"title": "김경수 ‘고향’ 진주로 이사, 주민과 만남도···차기 총선 출마 염두둔 듯",
+"lean": "left",
+"published": "2026-12-14T09:50:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/129"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "젊은이들의 시국선언을 대하는 '꼰대'의 자세",
+"lean": "left",
+"published": "2026-12-14T09:50:44+09:00",
+"weight": 0.6,
+"url": "https://example.org/130"
+},
+{
+"name": "동아일보 정치",
+"title": "장동혁 “중·고등학생도 曺 탄핵 규탄…헌재, 즉각 탄핵안 기각해야”",
+"lean": "right",
+"published": "2026-12-14T09:55:04+09:00",
+"weight": 0.7,
+"url": "https://example.org/131"
+},
+{
+"name": "동아일보 정치",
+"title": "정점식 “李, 사고 치고 해외순방 가는 게 버릇…의회쿠데타 탄핵 수괴”",
+"lean": "right",
+"published": "2026-12-14T09:59:32+09:00",
+"weight": 0.7,
+"url": "https://example.org/132"
+},
+{
+"name": "조선일보 정치",
+"title": "‘거짓말 논란’ 한준호 임명 강행... 민주당, 인사청문보고서 채택",
+"lean": "right",
+"published": "2026-12-14T10:06:49+09:00",
+"weight": 0.7,
+"url": "https://example.org/133"
+},
+{
+"name": "국민일보 정치",
+"title": "박지원 “한준호 임명해야⋯조희대 탄핵 찬성 대학생도 있어”",
+"lean": "right",
+"published": "2026-12-14T10:08:46+09:00",
+"weight": 0.6,
+"url": "https://example.org/134"
+},
+{
+"name": "동아일보 정치",
+"title": "[속보]행안위, 한준호 청문보고서 ‘적격·부격적’ 병기해 채택",
+"lean": "right",
+"published": "2026-12-14T10:09:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/135"
+},
+{
+"name": "국민일보 정치",
+"title": "국회 행안위, 민주당 주도로 한준호 청문보고서 채택",
+"lean": "right",
+"published": "2026-12-14T10:10:49+09:00",
+"weight": 0.6,
+"url": "https://example.org/136"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "이 대통령, G20 참석 위해 미국 마이애미 도착",
+"lean": "wire",
+"published": "2026-12-14T10:11:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/137"
+},
+{
+"name": "연합뉴스 정치",
+"title": "한준호 행안장관 후보 인사청문보고서 與주도 채택…국힘 퇴장",
+"lean": "wire",
+"published": "2026-12-14T10:12:40+09:00",
+"weight": 1.0,
+"url": "https://example.org/138"
+},
+{
+"name": "경향신문 정치",
+"title": "[속보] 국회 행안위, 한준호 인사청문보고서 여당 주도로 채택",
+"lean": "left",
+"published": "2026-12-14T10:13:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/139"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "유승민 \"모욕주기용 정치감사\"…딸 교수 채용 부정 청탁 발표에 강한 반발",
+"lean": "wire",
+"published": "2026-12-14T10:14:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/140"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "이 대통령 \"한국 주식시장 여전히 저평가…지금이 가장 저렴\"",
+"lean": "wire",
+"published": "2026-12-14T10:14:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/141"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "이 대통령 지지율 33.2%, 취임 후 최저 [리얼미터]",
+"lean": "wire",
+"published": "2026-12-14T10:14:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/142"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "국회 행안위, 한준호 행안장관 후보 청문보고서 여당 주도 채택",
+"lean": "wire",
+"published": "2026-12-14T10:17:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/143"
+},
+{
+"name": "연합뉴스 정치",
+"title": "李대통령, 美 동포들에 \"대한민국이 여러분의 든든한 뒷배될 것\"",
+"lean": "wire",
+"published": "2026-12-14T10:17:04+09:00",
+"weight": 1.0,
+"url": "https://example.org/144"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "감사원 \"유승민, 딸 교수 임용에 '부정 청탁'\" 결론",
+"lean": "wire",
+"published": "2026-12-14T10:19:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/145"
+},
+{
+"name": "동아일보 정치",
+"title": "방한객 3000만 시대, 지방공항이 관문…정부·국회 머리 맞댄다",
+"lean": "right",
+"published": "2026-12-14T10:20:14+09:00",
+"weight": 0.7,
+"url": "https://example.org/146"
+},
+{
+"name": "연합뉴스 정치",
+"title": "한병도 \"멈춰선 민생입법 처리할 것…국힘 망언·망동 금도 넘어\"",
+"lean": "wire",
+"published": "2026-12-14T10:20:40+09:00",
+"weight": 1.0,
+"url": "https://example.org/147"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "이 대통령 \"한국 주식, 지금이 가장 저렴\"",
+"lean": "left",
+"published": "2026-12-14T10:23:15+09:00",
+"weight": 0.6,
+"url": "https://example.org/148"
+},
+{
+"name": "동아일보 정치",
+"title": "행안위, 한준호 청문보고서 ‘적격·부적격’ 병기해 채택",
+"lean": "right",
+"published": "2026-12-14T10:24:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/149"
+},
+{
+"name": "연합뉴스 정치",
+"title": "한미 국방장관, 15일 미국서 회담…전작권 전환 해법 논의 주목(종합)",
+"lean": "wire",
+"published": "2026-12-14T10:26:07+09:00",
+"weight": 1.0,
+"url": "https://example.org/150"
+},
+{
+"name": "뉴시스 정치",
+"title": "이 대통령 \"미국 동남부, 한미 경제 협력 중심지이자 첨단산업 동맹 최전선\"",
+"lean": "wire",
+"published": "2026-12-14T10:29:35+09:00",
+"weight": 0.9,
+"url": "https://example.org/151"
+},
+{
+"name": "뉴시스 정치",
+"title": "[속보]문체위, 강유정 문체부 장관 후보자 청문보고서 與 주도 채택",
+"lean": "wire",
+"published": "2026-12-14T10:29:52+09:00",
+"weight": 0.9,
+"url": "https://example.org/152"
+},
+{
+"name": "뉴시스 정치",
+"title": "나경원 \"李, '분신 행안부 장관'으로 독재 완성하려는가…침묵 깨고 일어나야\"",
+"lean": "wire",
+"published": "2026-12-14T10:30:00+09:00",
+"weight": 0.9,
+"url": "https://example.org/153"
+},
+{
+"name": "동아일보 정치",
+"title": "대학가 이어 ‘범국민 서명’ 불붙어…탄핵 반대 하루만에 25만명",
+"lean": "right",
+"published": "2026-12-14T10:30:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/154"
+},
+{
+"name": "연합뉴스 정치",
+"title": "조희대 탄핵소추 가결 후 대구지법서 첫 전체 판사회의",
+"lean": "wire",
+"published": "2026-12-14T10:30:01+09:00",
+"weight": 1.0,
+"url": "https://example.org/155"
+},
+{
+"name": "뉴시스 정치",
+"title": "국힘, 헌재 향해 曺탄핵안 기각 촉구…오후 의총 열고 대응 방안 논의",
+"lean": "wire",
+"published": "2026-12-14T10:30:17+09:00",
+"weight": 0.9,
+"url": "https://example.org/156"
+},
+{
+"name": "연합뉴스 정치",
+"title": "[속보] 문체위, 강유정 장관후보자 청문보고서 與주도 채택…국힘 퇴장",
+"lean": "wire",
+"published": "2026-12-14T10:30:36+09:00",
+"weight": 1.0,
+"url": "https://example.org/157"
+},
+{
+"name": "연합뉴스 정치",
+"title": "[인사] 법제처",
+"lean": "wire",
+"published": "2026-12-14T10:30:58+09:00",
+"weight": 1.0,
+"url": "https://example.org/158"
+},
+{
+"name": "뉴시스 정치",
+"title": "홍익표 \"남북관계 주도적 역할 찾아야…평화공존의 길, 새롭게 설계\"",
+"lean": "wire",
+"published": "2026-12-14T10:31:11+09:00",
+"weight": 0.9,
+"url": "https://example.org/159"
+},
+{
+"name": "연합뉴스 정치",
+"title": "국힘 '조희대 탄핵반대' 투쟁 총력…1인시위·서명운동 전개",
+"lean": "wire",
+"published": "2026-12-14T10:31:23+09:00",
+"weight": 1.0,
+"url": "https://example.org/160"
+},
+{
+"name": "동아일보 정치",
+"title": "한미 국방장관 회담, 15일 워싱턴서 개최…전작권 전환 집중 논의",
+"lean": "right",
+"published": "2026-12-14T10:31:24+09:00",
+"weight": 0.7,
+"url": "https://example.org/161"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "한미 국방장관, 15일 미국서 회담…전작권 전환 해법 논의 주목",
+"lean": "wire",
+"published": "2026-12-14T10:32:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/162"
+},
+{
+"name": "연합뉴스 정치",
+"title": "권익위, 다문화가족 결혼·출산 지원 제도 개선 권고",
+"lean": "wire",
+"published": "2026-12-14T10:32:22+09:00",
+"weight": 1.0,
+"url": "https://example.org/163"
+},
+{
+"name": "뉴시스 정치",
+"title": "강신철, 한미국방장관회담 참석 차 출국…헤그세스 만나 전작권 전환 논의",
+"lean": "wire",
+"published": "2026-12-14T10:33:24+09:00",
+"weight": 0.9,
+"url": "https://example.org/164"
+},
+{
+"name": "뉴시스 정치",
+"title": "[속보]靑 \"부동산감독원 조속히 설치…형사처벌·세금·과징금 등 모든 수단 동원\"",
+"lean": "wire",
+"published": "2026-12-14T10:33:39+09:00",
+"weight": 0.9,
+"url": "https://example.org/165"
+},
+{
+"name": "조선일보 정치",
+"title": "문체위, 강유정 장관후보자 청문보고서 與주도 채택",
+"lean": "right",
+"published": "2026-12-14T10:33:46+09:00",
+"weight": 0.7,
+"url": "https://example.org/166"
+},
+{
+"name": "연합뉴스 정치",
+"title": "한준호 행안장관 후보 인사청문보고서 與주도 채택…국힘 퇴장(종합)",
+"lean": "wire",
+"published": "2026-12-14T10:34:50+09:00",
+"weight": 1.0,
+"url": "https://example.org/167"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "이 대통령, 미국 동포들에 \"대한민국이 여러분의 든든한 뒷배 될 것\"",
+"lean": "wire",
+"published": "2026-12-14T10:36:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/168"
+},
+{
+"name": "조선일보 정치",
+"title": "한·미 국방장관, 15일 미국서 회담…전작권 전환 방식 논의",
+"lean": "right",
+"published": "2026-12-14T10:36:31+09:00",
+"weight": 0.7,
+"url": "https://example.org/169"
+},
+{
+"name": "뉴시스 정치",
+"title": "한준호 행안부 장관 후보자 청문보고서 채택…국힘 \"독재\" 반발 후 퇴장(종합)",
+"lean": "wire",
+"published": "2026-12-14T10:40:09+09:00",
+"weight": 0.9,
+"url": "https://example.org/170"
+},
+{
+"name": "연합뉴스 정치",
+"title": "與, 겉으로는 한준호 엄호…지지율 추락에 의원들은 전전긍긍",
+"lean": "wire",
+"published": "2026-12-14T10:40:39+09:00",
+"weight": 1.0,
+"url": "https://example.org/171"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "병무청, 내년 병역판정검사 본인선택 1월 7일부터 접수",
+"lean": "wire",
+"published": "2026-12-14T10:41:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/172"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "한준호 행안장관 후보 청문보고서 여당 주도 채택",
+"lean": "wire",
+"published": "2026-12-14T10:42:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/173"
+},
+{
+"name": "뉴시스 정치",
+"title": "靑 \"부동산 감독원 조속 설치…불법행위, 형사처벌·세금·과징금 등 모든 수단 동원\"",
+"lean": "wire",
+"published": "2026-12-14T10:42:02+09:00",
+"weight": 0.9,
+"url": "https://example.org/174"
+},
+{
+"name": "연합뉴스 정치",
+"title": "김동진 전북체육회장 후보, 생활·공공체육 확대 등 공약",
+"lean": "wire",
+"published": "2026-12-14T10:42:37+09:00",
+"weight": 1.0,
+"url": "https://example.org/175"
+},
+{
+"name": "국민일보 정치",
+"title": "청와대 “부동산감독원 조속히 설치⋯불법행위 엄정 대응”",
+"lean": "right",
+"published": "2026-12-14T10:43:35+09:00",
+"weight": 0.6,
+"url": "https://example.org/176"
+},
+{
+"name": "경향신문 정치",
+"title": "통합 대한항공 17일 출범…인천공항 제2터미널 체크인카운터 운영 개편",
+"lean": "left",
+"published": "2026-12-14T10:44:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/177"
+},
+{
+"name": "뉴시스 정치",
+"title": "한병도 \"국힘, 당장 국회로 돌아와야…22·29일 반드시 본회의 열어 민생 입법 처리\"",
+"lean": "wire",
+"published": "2026-12-14T10:44:09+09:00",
+"weight": 0.9,
+"url": "https://example.org/178"
+},
+{
+"name": "연합뉴스 정치",
+"title": "홍익표 \"남북관계 당사자로서 주도적 역할…갈등 관리해야\"",
+"lean": "wire",
+"published": "2026-12-14T10:44:44+09:00",
+"weight": 1.0,
+"url": "https://example.org/179"
+},
+{
+"name": "연합뉴스 정치",
+"title": "문체위, 강유정 장관후보자 청문보고서 與주도 채택…국힘 퇴장",
+"lean": "wire",
+"published": "2026-12-14T10:45:03+09:00",
+"weight": 1.0,
+"url": "https://example.org/180"
+},
+{
+"name": "뉴시스 정치",
+"title": "통일부, 제2기 평화경제특구위원 10명 위촉…15일 위촉식",
+"lean": "wire",
+"published": "2026-12-14T10:46:45+09:00",
+"weight": 0.9,
+"url": "https://example.org/181"
+},
+{
+"name": "뉴시스 정치",
+"title": "강유정 문체부 장관 후보자 청문보고서 與 주도 채택…野 반발 퇴장",
+"lean": "wire",
+"published": "2026-12-14T10:47:16+09:00",
+"weight": 0.9,
+"url": "https://example.org/182"
+},
+{
+"name": "연합뉴스 정치",
+"title": "李대통령 \"한국 주식시장 저평가…지금 투자하는게 가장 싸다\"(종합)",
+"lean": "wire",
+"published": "2026-12-14T10:49:09+09:00",
+"weight": 1.0,
+"url": "https://example.org/183"
+},
+{
+"name": "연합뉴스 정치",
+"title": "권익위, 특이민원 전담 전문대응관 75명 채용",
+"lean": "wire",
+"published": "2026-12-14T10:49:48+09:00",
+"weight": 1.0,
+"url": "https://example.org/184"
+},
+{
+"name": "동아일보 정치",
+"title": "靑 “불법투기 전담 ‘부동산감독원’ 신속 설치…부정청약도 엄단”",
+"lean": "right",
+"published": "2026-12-14T10:50:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/185"
+},
+{
+"name": "조선일보 정치",
+"title": "김경수, 진주로 이사하고 주민과 만나...차기 총선 대비",
+"lean": "right",
+"published": "2026-12-14T10:50:25+09:00",
+"weight": 0.7,
+"url": "https://example.org/186"
+},
+{
+"name": "연합뉴스 정치",
+"title": "김민석 \"소득 증대 특단 대책 필요\"…'국민 배당' 재차 거론",
+"lean": "wire",
+"published": "2026-12-14T10:50:43+09:00",
+"weight": 1.0,
+"url": "https://example.org/187"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "마이애미 도착한 이 대통령... 동포간담회로 G20 일정 시작",
+"lean": "left",
+"published": "2026-12-14T10:51:02+09:00",
+"weight": 0.6,
+"url": "https://example.org/188"
+},
+{
+"name": "연합뉴스 정치",
+"title": "국힘 \"한준호, 리플리 넘어 소시오패스…임명 시 정권 치명타\"",
+"lean": "wire",
+"published": "2026-12-14T10:52:49+09:00",
+"weight": 1.0,
+"url": "https://example.org/189"
+},
+{
+"name": "연합뉴스 정치",
+"title": "구미 3개 대학 총학, 대법원장 탄핵 규탄 가두 시국선언",
+"lean": "wire",
+"published": "2026-12-14T10:56:56+09:00",
+"weight": 1.0,
+"url": "https://example.org/190"
+},
+{
+"name": "연합뉴스 정치",
+"title": "'21일 재심' 與 최민희 \"1심과 같은 위원회가 판단…절차 위배\"",
+"lean": "wire",
+"published": "2026-12-14T10:58:40+09:00",
+"weight": 1.0,
+"url": "https://example.org/191"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "[자막뉴스] 심사위원 절반이 채용 반대했는데…감사원 \"유승민, 딸 교수 채용 청탁\"",
+"lean": "wire",
+"published": "2026-12-14T11:00:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/192"
+},
+{
+"name": "연합뉴스 정치",
+"title": "파주시, DMZ 평화관광 시설 사용료 12년 만에 조정",
+"lean": "wire",
+"published": "2026-12-14T11:01:22+09:00",
+"weight": 1.0,
+"url": "https://example.org/193"
+},
+{
+"name": "연합뉴스 정치",
+"title": "[속보] 조희대 탄핵심판 대리인에 '경북고 후배' 이종석 前헌재소장",
+"lean": "wire",
+"published": "2026-12-14T11:01:52+09:00",
+"weight": 1.0,
+"url": "https://example.org/194"
+},
+{
+"name": "연합뉴스 정치",
+"title": "[속보] 홍익표, 北 명칭문제에 \"조선으로 호칭은 더 신중 접근해야\"",
+"lean": "wire",
+"published": "2026-12-14T11:02:17+09:00",
+"weight": 1.0,
+"url": "https://example.org/195"
+},
+{
+"name": "뉴시스 정치",
+"title": "방사청, 공무원 20명에게 5500만원 포상금 수여…'방산 4대 강국 도약'",
+"lean": "wire",
+"published": "2026-12-14T11:04:30+09:00",
+"weight": 0.9,
+"url": "https://example.org/196"
+},
+{
+"name": "연합뉴스 정치",
+"title": "국힘 부산시의원 \"교통공사 사장, 경영개선 자구책 필요\"",
+"lean": "wire",
+"published": "2026-12-14T11:04:36+09:00",
+"weight": 1.0,
+"url": "https://example.org/197"
+},
+{
+"name": "뉴시스 정치",
+"title": "靑, 한준호 인청보고서 채택에 \"당청 사전 조율 아냐…대통령이 임명 여부 판단\"",
+"lean": "wire",
+"published": "2026-12-14T11:05:09+09:00",
+"weight": 0.9,
+"url": "https://example.org/198"
+},
+{
+"name": "뉴시스 정치",
+"title": "허민 \"'한양 수도성곽', 종묘와 달라…세계유산 법령 개정\"",
+"lean": "wire",
+"published": "2026-12-14T11:06:13+09:00",
+"weight": 0.9,
+"url": "https://example.org/199"
+},
+{
+"name": "동아일보 정치",
+"title": "[속보]조희대 법률대리인에 이종석 前헌재소장 등 4명 선임",
+"lean": "right",
+"published": "2026-12-14T11:07:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/200"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "한준호 행안장관 후보 청문보고서, 국힘 퇴장 속 민주당 주도 채택",
+"lean": "wire",
+"published": "2026-12-14T11:07:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/201"
+},
+{
+"name": "뉴시스 정치",
+"title": "與 '조희대 탄핵·민생' 투트랙 가동…김민석 \"조희대 탄핵소추 우려 해소에 힘 모을 것\"(종합)",
+"lean": "wire",
+"published": "2026-12-14T11:07:57+09:00",
+"weight": 0.9,
+"url": "https://example.org/202"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "권익위, 다문화가족 결혼·출산 지원 제도 개선 권고",
+"lean": "wire",
+"published": "2026-12-14T11:08:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/203"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "권익위, 특이민원 전담 전문대응관 75명 채용",
+"lean": "wire",
+"published": "2026-12-14T11:08:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/204"
+},
+{
+"name": "연합뉴스 정치",
+"title": "합참의장 후보자 \"국방백서에 '북한 정권·군은 적' 유지돼야\"",
+"lean": "wire",
+"published": "2026-12-14T11:08:17+09:00",
+"weight": 1.0,
+"url": "https://example.org/205"
+},
+{
+"name": "뉴시스 정치",
+"title": "與, 강원 강릉 등 4·7 재보궐 선거 지역구 5곳 '전략선거구' 지정",
+"lean": "wire",
+"published": "2026-12-14T11:09:34+09:00",
+"weight": 0.9,
+"url": "https://example.org/206"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "\"국민주권주의 법제화해 '국민주권위원회' 세워야\"",
+"lean": "left",
+"published": "2026-12-14T11:10:32+09:00",
+"weight": 0.6,
+"url": "https://example.org/207"
+},
+{
+"name": "연합뉴스 정치",
+"title": "조희대 탄핵심판 대리인에 이종석 前헌재소장·이은애 前재판관",
+"lean": "wire",
+"published": "2026-12-14T11:11:11+09:00",
+"weight": 1.0,
+"url": "https://example.org/208"
+},
+{
+"name": "동아일보 정치",
+"title": "與, 한준호 적격 의견에 “국민 소통 능력과 이해조정 역량 갖춰”",
+"lean": "right",
+"published": "2026-12-14T11:13:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/209"
+},
+{
+"name": "뉴시스 정치",
+"title": "장동혁, 與 '한준호 청문보고서' 채택에 \"이재명 오더\"",
+"lean": "wire",
+"published": "2026-12-14T11:13:11+09:00",
+"weight": 0.9,
+"url": "https://example.org/210"
+},
+{
+"name": "뉴시스 정치",
+"title": "홍익표 통일장관 후보자 \"남북 간 긴장 낮추고 평화공존 기반 다질 것\" [뉴시스Pic]",
+"lean": "wire",
+"published": "2026-12-14T11:13:11+09:00",
+"weight": 0.9,
+"url": "https://example.org/211"
+},
+{
+"name": "뉴시스 정치",
+"title": "이 대통령 \"미국 동남부, 한미 경제 협력 중심지이자 첨단산업 동맹 최전선\" [뉴시스Pic]",
+"lean": "wire",
+"published": "2026-12-14T11:13:31+09:00",
+"weight": 0.9,
+"url": "https://example.org/212"
+},
+{
+"name": "뉴시스 정치",
+"title": "한동훈 \"86 운동권이 마구잡이 대법원장 탄핵…민주주의 파괴\"",
+"lean": "wire",
+"published": "2026-12-14T11:13:52+09:00",
+"weight": 0.9,
+"url": "https://example.org/213"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "[속보] 홍익표, 북 명칭문제에 \"조선으로 호칭은 더 신중 접근해야\"",
+"lean": "wire",
+"published": "2026-12-14T11:14:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/214"
+},
+{
+"name": "연합뉴스 정치",
+"title": "경북도체육회장 선거 오는 16일 경산실내체육관서 실시",
+"lean": "wire",
+"published": "2026-12-14T11:14:56+09:00",
+"weight": 1.0,
+"url": "https://example.org/215"
+},
+{
+"name": "국민일보 정치",
+"title": "궁지 몰리자 또 K-보너스? 김민석 “특단의 대책 필요”",
+"lean": "right",
+"published": "2026-12-14T11:16:43+09:00",
+"weight": 0.6,
+"url": "https://example.org/216"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "\"퇴직교수에 질문한 게 청탁? 기획된 정치보복\" 유승민의 항변",
+"lean": "left",
+"published": "2026-12-14T11:16:45+09:00",
+"weight": 0.6,
+"url": "https://example.org/217"
+},
+{
+"name": "연합뉴스 정치",
+"title": "靑 \"조희대 탄핵에 대학가 의견 엇갈려…與 5당, 설득 노력해야\"",
+"lean": "wire",
+"published": "2026-12-14T11:18:09+09:00",
+"weight": 1.0,
+"url": "https://example.org/218"
+},
+{
+"name": "연합뉴스 정치",
+"title": "'김포 지뢰 부상' 이주은 예비역 대위, 7년 만에 전상자 인정",
+"lean": "wire",
+"published": "2026-12-14T11:19:59+09:00",
+"weight": 1.0,
+"url": "https://example.org/219"
+},
+{
+"name": "조선일보 정치",
+"title": "쌀값 3년 새 5.5배 뛴 北…김정은 양곡가공시설 방문",
+"lean": "right",
+"published": "2026-12-14T11:21:06+09:00",
+"weight": 0.7,
+"url": "https://example.org/220"
+},
+{
+"name": "뉴시스 정치",
+"title": "日 안보 3문서 개정 논의 속도…비핵 3원칙 예외 명기 쟁점",
+"lean": "wire",
+"published": "2026-12-14T11:23:37+09:00",
+"weight": 0.9,
+"url": "https://example.org/221"
+},
+{
+"name": "연합뉴스 정치",
+"title": "경기교사노조 \"학교안전법 개정안 전면 재검토해야\"",
+"lean": "wire",
+"published": "2026-12-14T11:23:57+09:00",
+"weight": 1.0,
+"url": "https://example.org/222"
+},
+{
+"name": "동아일보 정치",
+"title": "조희대 법률대리인에 이종석 前헌재소장 등 4명 선임",
+"lean": "right",
+"published": "2026-12-14T11:26:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/223"
+},
+{
+"name": "경향신문 정치",
+"title": "청와대, 조희대 탄핵 시국선언에 “대학가 반대·찬성 의견 엇갈려…범여권5당, 필요시 설득”",
+"lean": "left",
+"published": "2026-12-14T11:29:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/224"
+},
+{
+"name": "연합뉴스 정치",
+"title": "석달前 '안보협력 심화' 확인한 한미…대통령 방미 계기로 속도내나",
+"lean": "wire",
+"published": "2026-12-14T11:29:41+09:00",
+"weight": 1.0,
+"url": "https://example.org/225"
+},
+{
+"name": "뉴시스 정치",
+"title": "지뢰 폭발로 왼발 잃은 이주은 전 대위, 7년여만에 전상군경 결정",
+"lean": "wire",
+"published": "2026-12-14T11:30:00+09:00",
+"weight": 0.9,
+"url": "https://example.org/226"
+},
+{
+"name": "연합뉴스 정치",
+"title": "[게시판] 공군 다큐 '블랙이글스:BECOMING', 17일 tvN 방영",
+"lean": "wire",
+"published": "2026-12-14T11:30:56+09:00",
+"weight": 1.0,
+"url": "https://example.org/227"
+},
+{
+"name": "연합뉴스 정치",
+"title": "[속보] 내란특검, 이상민 유죄 확정 판결에 \"'12·3은 내란' 확정\"",
+"lean": "wire",
+"published": "2026-12-14T11:31:39+09:00",
+"weight": 1.0,
+"url": "https://example.org/228"
+},
+{
+"name": "뉴시스 정치",
+"title": "창원시의회 \"경남은행·부산은행 독립 경영 보장해야\"",
+"lean": "wire",
+"published": "2026-12-14T11:32:07+09:00",
+"weight": 0.9,
+"url": "https://example.org/229"
+},
+{
+"name": "뉴시스 정치",
+"title": "민주당 대구시당 \"추경호 지역화폐 1조원 발행 공약 지키라\"",
+"lean": "wire",
+"published": "2026-12-14T11:33:48+09:00",
+"weight": 0.9,
+"url": "https://example.org/230"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "강유정 문체장관 후보 인사청문보고서, 국힘 퇴장 속  민주당 주도 채택",
+"lean": "wire",
+"published": "2026-12-14T11:34:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/231"
+},
+{
+"name": "뉴시스 정치",
+"title": "한준호 임명 강행 기류…與, 국회 인사청문보고서 채택",
+"lean": "wire",
+"published": "2026-12-14T11:34:29+09:00",
+"weight": 0.9,
+"url": "https://example.org/232"
+},
+{
+"name": "뉴시스 정치",
+"title": "홍익표 \"北 '조선' 호명, 신중해야…정치적 논란 바람직하지 않아\"",
+"lean": "wire",
+"published": "2026-12-14T11:38:45+09:00",
+"weight": 0.9,
+"url": "https://example.org/233"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "한준호 임명 강행? 청와대 \"어떤 입장도 없다\"",
+"lean": "left",
+"published": "2026-12-14T11:38:58+09:00",
+"weight": 0.6,
+"url": "https://example.org/234"
+},
+{
+"name": "연합뉴스 정치",
+"title": "\"김정은 만세 외쳐도 통과냐\"…홍익표 청문회서 여야 고성 충돌",
+"lean": "wire",
+"published": "2026-12-14T11:38:59+09:00",
+"weight": 1.0,
+"url": "https://example.org/235"
+},
+{
+"name": "뉴시스 정치",
+"title": "국민의힘 인천시당, '사법독립 수호' 1인 시위·서명운동",
+"lean": "wire",
+"published": "2026-12-14T11:40:50+09:00",
+"weight": 0.9,
+"url": "https://example.org/236"
+},
+{
+"name": "뉴시스 정치",
+"title": "일본, 식료품 소비세 8%→1% 추진…37년 만에 첫 감세 성사될까",
+"lean": "wire",
+"published": "2026-12-14T11:44:36+09:00",
+"weight": 0.9,
+"url": "https://example.org/237"
+},
+{
+"name": "조선일보 정치",
+"title": "한준호 인청 보고서 채택 강행…국힘 “李 오더 내린 것”",
+"lean": "right",
+"published": "2026-12-14T11:45:30+09:00",
+"weight": 0.7,
+"url": "https://example.org/238"
+},
+{
+"name": "뉴시스 정치",
+"title": "방사청, '국내 개발' 신형 항공관제레이더 전 기지 전력화",
+"lean": "wire",
+"published": "2026-12-14T11:46:00+09:00",
+"weight": 0.9,
+"url": "https://example.org/239"
+},
+{
+"name": "뉴시스 정치",
+"title": "김민석, '국민배당' 재차 언급…\"반도체 초과세수로 국민 소득 증대를\"",
+"lean": "wire",
+"published": "2026-12-14T11:46:45+09:00",
+"weight": 0.9,
+"url": "https://example.org/240"
+},
+{
+"name": "연합뉴스 정치",
+"title": "靑 \"부동산감독원 조속 설치…처벌·추징·과징금 등 총동원\"",
+"lean": "wire",
+"published": "2026-12-14T11:47:20+09:00",
+"weight": 1.0,
+"url": "https://example.org/241"
+},
+{
+"name": "조선일보 정치",
+"title": "靑, 李대통령 지지율 최저치에 “국민의 엄중한 말씀”",
+"lean": "right",
+"published": "2026-12-14T11:48:38+09:00",
+"weight": 0.7,
+"url": "https://example.org/242"
+},
+{
+"name": "뉴시스 정치",
+"title": "국힘 \"한준호, 소시오패스…韓 임명 강행 李대통령 레임덕 신호탄\"",
+"lean": "wire",
+"published": "2026-12-14T11:52:04+09:00",
+"weight": 0.9,
+"url": "https://example.org/243"
+},
+{
+"name": "연합뉴스 정치",
+"title": "與, '曺탄핵' 시국선언 확산에 \"소통 확대\"…대대적 여론전 착수",
+"lean": "wire",
+"published": "2026-12-14T11:54:46+09:00",
+"weight": 1.0,
+"url": "https://example.org/244"
+},
+{
+"name": "뉴시스 정치",
+"title": "임미애 \"대학가 시국선언, 결코 가볍게 듣고 있지 않다\"",
+"lean": "wire",
+"published": "2026-12-14T11:57:20+09:00",
+"weight": 0.9,
+"url": "https://example.org/245"
+},
+{
+"name": "뉴시스 정치",
+"title": "경찰, '정원오 후원금 강요 의혹' 서울교통공사 간부 2명 송치",
+"lean": "wire",
+"published": "2026-12-14T12:00:00+09:00",
+"weight": 0.9,
+"url": "https://example.org/246"
+},
+{
+"name": "뉴시스 정치",
+"title": "어린이·고령자 보행사고 막는다…보도 확장·서행 395건 개선",
+"lean": "wire",
+"published": "2026-12-14T12:00:00+09:00",
+"weight": 0.9,
+"url": "https://example.org/247"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "청와대 \"부동산감독원 조속 설치…처벌·추징·과징금 등 총동원\"",
+"lean": "wire",
+"published": "2026-12-14T12:01:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/248"
+},
+{
+"name": "뉴시스 정치",
+"title": "홍익표 청문회서 조희대 탄핵 공방…與 \"회의 운영 문제\" 野 \"협치 있나\"",
+"lean": "wire",
+"published": "2026-12-14T12:03:04+09:00",
+"weight": 0.9,
+"url": "https://example.org/249"
+},
+{
+"name": "뉴시스 정치",
+"title": "황석영 \"민주당 갈등, 포용할 단계 지나…차라리 갈라서는 게 낫다\"",
+"lean": "wire",
+"published": "2026-12-14T12:04:51+09:00",
+"weight": 0.9,
+"url": "https://example.org/250"
+},
+{
+"name": "동아일보 정치",
+"title": "강유정 문체부 장관 후보자 청문보고서 與 주도 채택…野 퇴장",
+"lean": "right",
+"published": "2026-12-14T12:07:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/251"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "청와대, 조희대 탄핵 반대 시국선언에 \"의견 엇갈린 것으로 알아\"",
+"lean": "left",
+"published": "2026-12-14T12:15:54+09:00",
+"weight": 0.6,
+"url": "https://example.org/252"
+},
+{
+"name": "뉴시스 정치",
+"title": "강유정 문체부 장관 후보자 청문보고서 與 주도 채택…野 \"맹탕 검증\" 반발(종합)",
+"lean": "wire",
+"published": "2026-12-14T12:19:22+09:00",
+"weight": 0.9,
+"url": "https://example.org/253"
+},
+{
+"name": "연합뉴스 정치",
+"title": "李대통령 손에 넘어온 한준호 운명…'임명 관측' 무게 속 고심",
+"lean": "wire",
+"published": "2026-12-14T12:19:22+09:00",
+"weight": 1.0,
+"url": "https://example.org/254"
+},
+{
+"name": "SBS 뉴스 정치",
+"title": "이 대통령, G20 참석차 마이애미 도착…트럼프 \"이 대통령 만날 것\"",
+"lean": "wire",
+"published": "2026-12-14T12:25:00+09:00",
+"weight": 0.85,
+"url": "https://example.org/255"
+},
+{
+"name": "동아일보 정치",
+"title": "홍익표 청문회서 ‘탄핵’ 비난한 국힘…與 “쓸데없는 소리” 고성",
+"lean": "right",
+"published": "2026-12-14T12:28:00+09:00",
+"weight": 0.7,
+"url": "https://example.org/256"
+},
+{
+"name": "뉴시스 정치",
+"title": "세금 없다던 北, 이젠 앱으로 군비 걷는다…김정은의 새 돈줄",
+"lean": "wire",
+"published": "2026-12-14T12:29:29+09:00",
+"weight": 0.9,
+"url": "https://example.org/257"
+},
+{
+"name": "연합뉴스 정치",
+"title": "[속보] 대구지법 \"헌정사상 유례없는 대법원장 탄핵소추에 깊은 유감\"",
+"lean": "wire",
+"published": "2026-12-14T12:32:28+09:00",
+"weight": 1.0,
+"url": "https://example.org/258"
+},
+{
+"name": "연합뉴스 정치",
+"title": "[속보] 대구지법 \"사법독립, 민주주의·법치 실현 위한 필수 전제\"",
+"lean": "wire",
+"published": "2026-12-14T12:34:48+09:00",
+"weight": 1.0,
+"url": "https://example.org/259"
+},
+{
+"name": "오마이뉴스 정치",
+"title": "'장관 한준호' 가능성에 부글 \"청년층 공략한다면서...\"",
+"lean": "left",
+"published": "2026-12-14T12:35:36+09:00",
+"weight": 0.6,
+"url": "https://example.org/260"
+},
+{
+"name": "연합뉴스 정치",
+"title": "[속보] 대구지법 \"탄핵제도, 권력분립 균형 침해 않는 범위서 운용돼야\"",
+"lean": "wire",
+"published": "2026-12-14T12:36:50+09:00",
+"weight": 1.0,
+"url": "https://example.org/261"
+},
+{
+"name": "뉴시스 정치",
+"title": "여야, 홍익표 청문회서 '두 국가론' 공방…與 \"단계적 접근\" 野 \"사용 말아야\"",
+"lean": "wire",
+"published": "2026-12-14T12:50:32+09:00",
+"weight": 0.9,
+"url": "https://example.org/262"
+}
+]
