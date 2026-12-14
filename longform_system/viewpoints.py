@@ -19,6 +19,10 @@ from pathlib import Path
 
 LABEL = {'facts': '확인된 사실', 'left': '진보 성향 매체', 'right': '보수 성향 매체'}
 SHORTS_WINDOW_HOURS = 72
+# The schedule builds the briefing every day until the two-readings format has produced a correct video from real
+# articles (12-11: no event found; 12-13: the draft died and its retries resumed the dead draft, so the day went
+# without an upload). A manual run can still ask for it with `format=viewpoints`.
+SCHEDULED = False
 _STOP = {'대통령', '정부', '국회', '오늘', '관련', '대한', '위해', '정치', '속보', '종합', '단독', '기자', '사설', '칼럼'}
 
 
@@ -34,11 +38,11 @@ def side(article):
 
 
 def format_for(day, override=''):
-    """'viewpoints' on odd days (the briefing keeps the even ones), unless a manual run names a format."""
+    """The briefing, unless a manual run names a format; with SCHEDULED on, odd days are two readings."""
     choice = str(override or '').strip().lower()
     if choice in ('brief', 'viewpoints'):
         return choice
-    return 'viewpoints' if day.toordinal() % 2 == 1 else 'brief'
+    return 'viewpoints' if SCHEDULED and day.toordinal() % 2 == 1 else 'brief'
 
 
 def is_viewpoints(stories):

@@ -16,6 +16,7 @@ from .test_editorial import passing
 from .test_relaxed import run
 from .test_visuals import stories
 from .title_ideas import title_request
+from . import viewpoints as viewpoints_module
 from .viewpoints import (LABEL, description_head, format_for, is_viewpoints, pick, plain_title, recent_shorts, related,
                          side, tokens)
 
@@ -115,16 +116,22 @@ class PickingTheEvent(unittest.TestCase):
 
 
 class WhichDayWhichFormat(unittest.TestCase):
-    def test_odd_days_are_two_readings_and_even_days_the_briefing(self):
-        self.assertEqual(date(2026, 12, 10).toordinal() % 2, 0)
-        self.assertEqual(format_for(date(2026, 12, 10)), 'brief')
-        self.assertEqual(format_for(date(2026, 12, 11)), 'viewpoints')
-        self.assertEqual([format_for(date(2026, 12, d)) for d in (12, 13, 14)], ['brief', 'viewpoints', 'brief'])
+    def test_the_schedule_builds_the_briefing_every_day_until_the_format_is_switched_on(self):
+        self.assertIs(viewpoints_module.SCHEDULED, False)
+        self.assertEqual([format_for(date(2026, 12, d)) for d in range(10, 17)], ['brief'] * 7)
+        self.assertEqual(format_for(date(2026, 12, 13), 'auto'), 'brief')
+
+    def test_once_switched_on_odd_days_are_two_readings_and_even_days_the_briefing(self):
+        with patch.object(viewpoints_module, 'SCHEDULED', True):
+            self.assertEqual(date(2026, 12, 10).toordinal() % 2, 0)
+            self.assertEqual(format_for(date(2026, 12, 10)), 'brief')
+            self.assertEqual(format_for(date(2026, 12, 11)), 'viewpoints')
+            self.assertEqual([format_for(date(2026, 12, d)) for d in (12, 13, 14)], ['brief', 'viewpoints', 'brief'])
 
     def test_a_manual_run_can_name_the_format(self):
         self.assertEqual(format_for(date(2026, 12, 10), 'viewpoints'), 'viewpoints')
         self.assertEqual(format_for(date(2026, 12, 11), ' Brief '), 'brief')
-        self.assertEqual(format_for(date(2026, 12, 11), 'auto'), 'viewpoints')
+        self.assertEqual(format_for(date(2026, 12, 11), 'viewpoints'), 'viewpoints')       # a manual run can always ask
         self.assertEqual(format_for(date(2026, 12, 10), ''), 'brief')
 
 
