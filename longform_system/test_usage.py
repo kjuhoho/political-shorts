@@ -112,6 +112,24 @@ class UsageGuards(unittest.TestCase):
             w.client.chat.completions.create.assert_not_called()
 
     @patch('longform_system.llm.time.sleep')
+    def test_a_rate_limit_is_logged_with_the_providers_message_but_not_the_organisation(self, _):
+        import io
+        from contextlib import redirect_stdout
+        from groq import RateLimitError
+        message = ("Rate limit reached for model `openai/gpt-oss-120b` in organization `org_01abcXYZ9` service tier `on_demand` "
+                   "on tokens per day (TPD): Limit 200000, Used 199100, Requested 5400.")
+        response = httpx.Response(429, request=httpx.Request('POST', 'https://example.invalid'))
+        with tempfile.TemporaryDirectory() as folder:
+            w = self.writer(folder)
+            w.client.chat.completions.create.side_effect = RateLimitError(message, response=response, body=None)
+            printed = io.StringIO()
+            with redirect_stdout(printed), self.assertRaisesRegex(RuntimeError, 'Groq quota reached'):
+                w.ask('prompt')
+        self.assertIn('tokens per day (TPD): Limit 200000, Used 199100', printed.getvalue())
+        self.assertNotIn('org_01abcXYZ9', printed.getvalue())
+        self.assertIn('org_***', printed.getvalue())
+
+    @patch('longform_system.llm.time.sleep')
     def test_timeout_keeps_usage_and_reservation(self, _):
         with tempfile.TemporaryDirectory() as folder:
             w = self.writer(folder)

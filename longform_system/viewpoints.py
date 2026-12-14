@@ -128,6 +128,113 @@ def pick(articles, shorts=()):
     return dict(stories=stories, topic=lead['title'], shorts=linked[:3])
 
 
+def event_candidates(rows, shorts=(), limit=4):
+    """Events among headline-level `rows` that a wire report, a progressive-leaning and a conservative-leaning outlet all
+    cover: [(lead, {'wire': [...], 'left': [...], 'right': [...]})], best first, each outlet's articles closest to the
+    lead's headline first.
+
+    research.collect() cannot feed this: it keeps the 54 newest-and-heaviest rows, and the wire agencies outweigh the
+    outlets that carry the two readings. An event a recent short covered wins, then the one whose two sides match the
+    wire headline best, then the one most outlets reported.
+    """
+    found = []
+    for lead in (r for r in rows if side(r) == 'wire'):
+        mine = tokens(lead['title'])
+        close = {}
+        for other in related(lead, rows):
+            if other['url'] != lead['url']:
+                close[other['url']] = (len(mine & tokens(other['title'])), other)
+        by_side = {kind: [a for _, a in sorted((v for v in close.values() if side(v[1]) == kind),
+                                               key=lambda v: (-v[0], -float(v[1].get('weight', .5))))]
+                   for kind in ('wire', 'left', 'right')}
+        if not by_side['left'] or not by_side['right']:
+            continue
+        words = set().union(*(tokens(a['title']) for _, a in close.values()), mine)
+        linked = [s for s in shorts if len(tokens(s['headline']) & words) >= 2]
+        nearest = min(close[by_side['left'][0]['url']][0], close[by_side['right'][0]['url']][0])
+        outlets = len({a['name'] for _, a in close.values()} | {lead['name']})
+        found.append(((len(linked) > 0, len(linked), nearest, outlets, lead['published']), lead, by_side))
+    found.sort(key=lambda f: f[0], reverse=True)
+    chosen, taken = [], set()
+    for _, lead, by_side in found:                     # two wire headlines of one event are one event
+        urls = {a['url'] for kind in ('left', 'right') for a in by_side[kind][:2]}
+        if urls & taken:
+            continue
+        taken |= urls
+        chosen.append((lead, by_side))
+        if len(chosen) == limit:
+            break
+    return chosen
+
+
+def gather(candidates, fetch_text, per_side=2, tries=4):
+    """The articles of the first candidate event whose three sides all have text: [{**row, 'body': text}], or [].
+
+    `fetch_text(url)` is '' for a page that cannot be read or is too short to quote; the next headline of that side
+    is tried (at most `tries` pages per side), and an event with a side that never yields text is dropped.
+    """
+    for lead, by_side in candidates:
+        got = []
+        for kind in ('wire', 'left', 'right'):
+            pool = ([lead] if kind == 'wire' else []) + by_side[kind]
+            taken, outlets = [], set()
+            for article in pool[:tries]:
+                if len(taken) >= per_side:
+                    break
+                if kind != 'wire' and article['name'] in outlets:
+                    continue                           # two articles of one outlet are one voice
+                text = fetch_text(article['url'])
+                if text:
+                    taken.append({**article, 'body': text})
+                    outlets.add(article['name'])
+            got += taken
+        if {side(a) for a in got} >= {'wire', 'left', 'right'}:
+            return got
+    return []
+
+
+def find_event(shorts, rows, fetch_text):
+    """pick() over the full text of the best events found among the headline rows; None when no event has all three sides."""
+    articles = gather(event_candidates(rows, shorts), fetch_text)
+    return pick(articles, shorts) if articles else None
+
+
+def outlet_leans(stories):
+    """{'경향신문': 'left', '연합뉴스': 'wire', ...}: the first word of each source's name, by the lean the channel gave the feed."""
+    found = {}
+    for story in stories:
+        for source in story['sources']:
+            words = str(source.get('name', '')).split()
+            if words:
+                found.setdefault(words[0], side(source))
+    return found
+
+
+def lean_note(stories):
+    """Prompt text that tells the writer which outlet is which, so a wire agency is never called progressive."""
+    leans = outlet_leans(stories)
+    names = lambda kind: ', '.join(n for n, k in leans.items() if k == kind) or '없음'
+    return (f"매체 분류(채널이 정한 대략적인 구분): 진보 성향 = {names('left')} / 보수 성향 = {names('right')} / "
+            f"통신·방송 = {names('wire')}. 통신·방송 매체에는 진보나 보수라는 말을 붙이지 마라. "
+            "한쪽 매체나 그 쪽 정당·인물의 말을 다른 쪽 매체의 보도로 옮기지 마라. 위에 없는 매체 이름은 쓰지 마라.")
+
+
+_LABELLED = re.compile(r'(?P<lean>진보|보수)\s*성향(?:으로\s*분류되는|의)?\s*(?:매체|언론)?(?:인|는|가|로)?\s*(?P<name>[가-힣A-Za-z0-9]{2,12})')
+_CALLED = re.compile(r'(?P<name>[가-힣A-Za-z0-9]{2,12}?)(?:은|는|이|가)?\s*(?P<lean>진보|보수)\s*성향')
+
+
+def mislabeled_outlets(text, stories):
+    """Raises when the narration puts an outlet on the wrong side ("진보 성향 매체인 연합뉴스"): the one error that turns a
+    two-readings video from a comparison into a misstatement about who said what."""
+    leans = outlet_leans(stories)
+    want = {'진보': 'left', '보수': 'right'}
+    for pattern in (_LABELLED, _CALLED):
+        for found in pattern.finditer(str(text)):
+            for known, kind in leans.items():
+                if found.group('name').startswith(known) and kind != want[found.group('lean')]:
+                    raise RuntimeError(f"Outlet on the wrong side: {known} is not a {found.group('lean')} 성향 매체")
+
+
 def plain_title(topic):
     """The title used when no creative title passes the checks: it says what the video is."""
     subject = re.sub(r'\s+', ' ', str(topic or '')).strip()

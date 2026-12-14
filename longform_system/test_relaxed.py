@@ -100,14 +100,17 @@ class DeletingWhatTheReviewerNamed(unittest.TestCase):
         self.assertIsNone(prune(['한 문장뿐입니다.', '다른 문장입니다.'], finding('한 문장뿐입니다.')))
 
 
-def run(relaxed, review, json_answer=None, validate_mock=None, story_list=None):
+def run(relaxed, review, json_answer=None, validate_mock=None, story_list=None, hook_head=None):
     """generate() over three fake issues. Sections are '<label>사실N입니다.' sentences; `review` decides each verdict."""
     def ask(prompt, limit):
+        if '기계 검사 오류' in prompt:                                           # the one repair a mechanical error gets
+            return '고친 문장입니다.'
         if '지적을 전부 수정하라' in prompt:                                    # the whole-section repair keeps its length
             return ' '.join(f'다시{k}입니다.' for k in range(1, int(re.search(r'약 (\d+)어절', prompt)[1]) + 1))
         label = re.search(r"지금은 '(.+?)' 본문만", prompt)[1].replace(' ', '')
         n = int(re.search(r'본문만 공백 기준 (\d+)어절', prompt)[1])
-        return ' '.join(f'{label}사실{k}입니다.' for k in range(1, n + 1))
+        text = ' '.join(f'{label}사실{k}입니다.' for k in range(1, n + 1))
+        return f'{hook_head} {text}' if hook_head and label == '훅' else text
 
     def answer(prompt, limit):
         if '안전한지만 판단하라' in prompt:                                       # the safety-only check of a last-chance attempt

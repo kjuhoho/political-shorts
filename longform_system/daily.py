@@ -16,7 +16,8 @@ from .title_ideas import preferred_pattern, recent_titles, title_request, vet_ti
 from .ledger import digest_file
 from .media_check import check as check_media
 from .editorial import GENERATION_ORDER, direction as editorial_direction, sentences, unlabeled
-from .viewpoints import description_head, format_for, is_viewpoints, pick, plain_title, recent_shorts
+from .viewpoints import (description_head, find_event, format_for, is_viewpoints, lean_note, mislabeled_outlets, pick,
+                         plain_title, recent_shorts)
 
 SECTIONS = [('0:00–0:20','훅',34), ('0:20–0:50','맥락',51),
             ('0:50–1:45','핵심 1',93), ('1:45–2:40','핵심 2',93),
@@ -46,13 +47,60 @@ def save(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding='utf-8')
 
 
-def viewpoint_stories(articles):
+def headline_rows(days=2):
+    """Every feed's recent headlines, no page fetched: the rows viewpoints.event_candidates() reads."""
+    import calendar
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime, timedelta
+    import feedparser
+    import yaml
+    from .research import KST, blocked, fetch
+    cutoff = now() - timedelta(days=days)
+    feeds = yaml.safe_load((ROOT/'config/sources.yaml').read_text(encoding='utf-8'))['feeds']
+
+    def read(feed):
+        try:
+            parsed = feedparser.parse(fetch(feed['url']))
+        except Exception:
+            return []
+        rows = []
+        for entry in parsed.entries[:40]:
+            date = entry.get('published_parsed') or entry.get('updated_parsed')
+            title, url = entry.get('title', ''), entry.get('link', '')
+            if not date or not url or blocked(title):
+                continue
+            published = datetime.fromtimestamp(calendar.timegm(date), KST)
+            if cutoff <= published <= now() + timedelta(minutes=10):
+                rows.append(dict(name=feed['name'], title=title, url=url, lean=feed.get('lean'), published=published.isoformat(),
+                                 weight=feed.get('weight', .5), body=re.sub(r'<[^>]+>', ' ', entry.get('summary', ''))[:800]))
+        return rows
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        return list({row['url']: row for group in pool.map(read, feeds) for row in group}.values())
+
+
+def article_text(url):
+    """The readable text of an article, or '' when the page cannot be read or is too short to quote from."""
+    import trafilatura
+    from .research import blocked, fetch
+    try:
+        body = trafilatura.extract(fetch(url), include_comments=False) or ''
+    except Exception:
+        return ''
+    return '' if len(body) < 400 or blocked(body) else body[:18000]
+
+
+def viewpoint_stories(articles=None):
     """The facts / progressive / conservative stories of today's two-readings video, or None: then the briefing is built.
 
-    Nothing here may cost the day its video, so every failure is a fallback to the briefing, never an error.
+    `articles` (full-text rows) is for callers that already hold them; by default the day's headlines are read from
+    every feed and only the chosen event's pages are fetched (research.collect() would hand this format almost no
+    progressive or conservative article, see viewpoints.event_candidates). Nothing here may cost the day its video, so
+    every failure is a fallback to the briefing, never an error.
     """
     try:
-        found = pick(articles, recent_shorts(ROOT/'data/topic_history.json', now()))
+        shorts = recent_shorts(ROOT/'data/topic_history.json', now())
+        found = pick(articles, shorts) if articles is not None else find_event(shorts, headline_rows(), article_text)
     except Exception as exc:
         print(f'Two-readings format unavailable ({type(exc).__name__}: {exc}); building the briefing', flush=True)
         return None
@@ -62,6 +110,39 @@ def viewpoint_stories(articles):
     found['stories'][0].update(topic=found['topic'], linked_shorts=found['shorts'])
     print(f"Two-readings format: {found['topic']} ({len(found['shorts'])} related shorts)", flush=True)
     return found['stories']
+
+
+def two_readings_allowed(key, day, relaxed):
+    """The two-readings video gets one try a day: a manual run, or the first scheduled attempt, at the normal bar.
+
+    Never a retry: a retry resumes the failed run's draft, so a format that failed once fails the same way again and
+    spends the rest of the day (12-13: two retries died in 0.2 s on the draft the first attempt left). Never the
+    last-chance bar: it publishes whatever its style score, and a script that puts a claim on the wrong side is not a
+    style problem. The briefing is built instead.
+    """
+    return not relaxed and (not key or key == 'generation-' + day)
+
+
+def briefing_date(hook, date, insert=True):
+    """The hook with the briefing date (`date` like '2026년 12월 14일') stated; `insert=False` only corrects a wrong one.
+
+    The writer sometimes copies the prompt's example date ("2026년 12월 01일 브리핑입니다") or leaves the date out, and a
+    last-chance attempt may delete the sentence that carried it; validate() then refuses the whole script. The date is
+    known, so it is put right here rather than asked for again.
+    """
+    year, month, day = (int(n) for n in re.findall(r'\d+', date))
+    if re.search(fr'(?<!\d){year}년\s*0?{month}월\s*0?{day}일', hook):
+        return hook
+    wrong = re.compile(r'(?<!\d)20\d{2}년\s*\d{1,2}월\s*\d{1,2}일(?=\s*브리핑)')
+    if wrong.search(hook):
+        return wrong.sub(date, hook, count=1)
+    if not insert:
+        return hook
+    sentence = f'오늘은 {date} 브리핑입니다.'
+    first = re.search(r'[.!?](?:\s|$)', hook)
+    if not first:
+        return f'{hook.rstrip()} {sentence}'.strip()
+    return f'{hook[:first.end()].rstrip()} {sentence} {hook[first.end():].lstrip()}'.rstrip()
 
 
 def narration(text):
@@ -279,6 +360,8 @@ def generate(writer, stories, out, existing=None, relaxed=False):
         return cleaned
     def claims(text, source, index):
         validate_claims(text, source)
+        if mode == 'viewpoints':
+            mislabeled_outlets(text, stories)
         if 2 <= index <= 4:
             left = unsupported_dates(text, source)
             if left:
@@ -357,6 +440,8 @@ def generate(writer, stories, out, existing=None, relaxed=False):
         else:
             section_rule = ''
         structure, stance, recap = PROMPT_LINES[mode]
+        if mode == 'viewpoints':
+            stance = stance + '\n' + lean_note(stories)
         prompt = f'''오늘의엔터 정치 브리핑. {today}한국시간. 자료에 나온 사건 발생일과
 기사 발행일을 구분하고, 이전 날짜의 일을 오늘 발생한 것처럼 말하지 마라.
 본문에 '오늘(22일)'이라고 있으면 사건일은 22일이다. RSS 발행일 23일로 대체 금지.
@@ -419,9 +504,14 @@ def generate(writer, stories, out, existing=None, relaxed=False):
     # now would add unreviewed claims, so only the framing sections may change here; 2026-12-09: the rewrite of a
     # repaired issue came back with new sentences and a markdown-bold question.
     fit_length((0, 1, 5, 6) if existing else range(7))
+    drafts[0] = briefing_date(drafts[0], date, insert=False)     # a copied example date is corrected before anyone reviews it
     def assemble():
+        """The script text. A hook that does not state the briefing date gets a sentence here, never in the drafts the
+        reviewers number their findings by."""
         parts = []
         for i, ((stamp,label,_), body) in enumerate(zip(SECTIONS,drafts)):
+            if i == 0:
+                body = briefing_date(body, date)
             if 2 <= i <= 4:
                 body = '[SHORTS_HOOK] ' + body
                 s = stories[i-2]['sources'][0]
@@ -527,6 +617,14 @@ def main():
         if Ledger().get(episode_key(day)):
             print('Daily episode already reserved or uploaded. Skip.', flush=True)
             return
+    # Which attempt this is decides the format, so it is known before anything is fetched (see two_readings_allowed).
+    key, ledger = '', None
+    if os.environ.get('GITHUB_EVENT_NAME') == 'schedule':
+        from .ledger import Ledger
+        ledger = Ledger()
+        key = attempt_key(ledger, day)
+    relaxed = is_relaxed(key, now(), os.environ.get('LONGFORM_RELAXED', ''))
+    two_readings = two_readings_allowed(key, day, relaxed)
     existing = None
     if args.resume_dir:
         source_path = args.resume_dir/'sources.json'
@@ -548,12 +646,15 @@ def main():
                     existing = existing.replace(old, new)
                 save(args.output_dir/'editorial-corrections-applied.json', errata)
                 print('Applied source-checked editorial corrections; full re-review still required', flush=True)
-    else:
-        articles = collect()
+        if is_viewpoints(stories) and not two_readings:
+            print('A two-readings draft is not resumed in a retry or a last-chance attempt; building the briefing', flush=True)
+            stories = existing = args.resume_dir = None
+    if not args.resume_dir:
         stories = None
-        if format_for(now().date(), os.environ.get('LONGFORM_FORMAT', '')) == 'viewpoints':
-            stories = viewpoint_stories(articles)
+        if two_readings and format_for(now().date(), os.environ.get('LONGFORM_FORMAT', '')) == 'viewpoints':
+            stories = viewpoint_stories()
         if not stories:
+            articles = collect()
             stories = select(articles)
             from .international import enrich
             stories = enrich(stories,args.output_dir,current=now())
@@ -564,13 +665,8 @@ def main():
             shutil.copyfile(cached, args.output_dir/'llm-cache.json')
     # One costly automatic attempt per day. Quality/quota failures require
     # diagnosis and an explicit manual resume, never another blind full rebuild.
-    key = ''
-    if os.environ.get('GITHUB_EVENT_NAME') == 'schedule':
-        from .ledger import Ledger
-        ledger = Ledger()
-        key = attempt_key(ledger, day)
+    if ledger:
         ledger.reserve(key, digest_file(args.output_dir/'sources.json'))
-    relaxed = is_relaxed(key, now(), os.environ.get('LONGFORM_RELAXED', ''))
     print(f'Attempt {key or "manual"}: {"last-chance bar (safety only)" if relaxed else "full 95-point bar"}', flush=True)
     writer = Writer(args.output_dir)
     script_path = args.output_dir/f'{day}.script.md'
