@@ -71,6 +71,18 @@ MAX_PORTRAITS = 8                  # people faces per video (user wants portrait
                                   # dominate; locations are only filler / safe
                                   # backdrops for cards about no one in particular)
 
+# The two courts of the month. ko.wikipedia's bare "대법원" is a concept article whose lead photo is the US
+# Supreme Court building, bare "헌법재판소" leads with the inside of Taiwan's Judicial Yuan, and the Korean
+# articles ("대한민국 대법원", "대한민국 헌법재판소") lead with a logo, so no title resolves to the right
+# building by itself. Found 2026-12-23: 8+ videos of the previous two weeks carried "대법원" / "헌법재판소" in their
+# picture list. These shots were looked at one by one (building only, nobody who matters in front of it); the
+# Commons category of either court also holds portraits, plaques and conferences, so it is not swept.
+VERIFIED_PLACE_FILES = {
+    "대한민국 대법원": ["Supreme Court of Korea (2020).jpg"],
+    "대한민국 헌법재판소": ["Constitutional Court of Korea (2015).jpg",
+                     "Court building of Constitutional Court of Korea.jpg", "헌법재판소 001.jpg"],
+}
+
 # verified: each Korean-Wikipedia page has a raster lead photo on Commons and no
 # single identifiable person as its subject. Shuffled per story (see
 # collect_images) so consecutive videos don't reuse the same 4 shots.
@@ -103,7 +115,7 @@ LOCATION_POOL = [
 # with one or two, the same building opened four videos out of five (live audit 2026-09-30), and
 # asset_memory can only rotate what the list actually offers.
 _FRAME_LOCATION = {
-    "scandal": ["대법원", "헌법재판소", "법무부 (대한민국)", "대한민국 경찰청",
+    "scandal": ["대한민국 대법원", "대한민국 헌법재판소", "법무부 (대한민국)", "대한민국 경찰청",
                 "광화문광장", "대한민국 국회의사당", "서울광장"],
     "vote": ["대한민국 국회의사당", "국회의사당역", "여의도동", "서울광장"],
     "clash": ["대한민국 국회의사당", "광화문광장", "서울특별시청", "여의도", "청계광장"],
@@ -122,8 +134,8 @@ MINISTRY_LOCATION = {
     "보건복지부": "보건복지부 (대한민국)", "고용노동부": "고용노동부", "노동부": "고용노동부",
     "국토교통부": "국토교통부", "국토부": "국토교통부", "교육부": "교육부 (대한민국)",
     "법무부": "법무부 (대한민국)", "경찰": "대한민국 경찰청", "경찰청": "대한민국 경찰청",
-    "한국은행": "한국은행", "국세청": "국세청 (대한민국)", "대법원": "대법원", "법원": "대법원",
-    "헌법재판소": "헌법재판소", "헌재": "헌법재판소",
+    "한국은행": "한국은행", "국세청": "국세청 (대한민국)", "대법원": "대한민국 대법원", "법원": "대한민국 대법원",
+    "헌법재판소": "대한민국 헌법재판소", "헌재": "대한민국 헌법재판소",
     "문화체육관광부": "문화체육관광부", "문체부": "문화체육관광부",
     "농림축산식품부": "농림축산식품부", "농식품부": "농림축산식품부",
     "해양수산부": "해양수산부", "해수부": "해양수산부",
@@ -481,8 +493,26 @@ def _place_files(title: str, cfg: Settings) -> list[str]:
     return files
 
 
+def _verified_place_infos(files: list[str], cfg: Settings, n: int) -> list[dict]:
+    """The hand-checked shots of a place, the one used longest ago first."""
+    seen = asset_memory.recent(cfg)
+    out: list[dict] = []
+    for candidate in sorted(files, key=lambda f: _pretty_file(f) in seen):
+        if len(out) >= max(1, n):
+            break
+        got = _commons_info_retry(candidate)
+        if got and got.get("url") and (got.get("width") or 0) >= MIN_W \
+                and got["url"] not in {o.get("url") for o in out}:
+            got["title"] = _pretty_file(candidate)
+            got["file"] = candidate
+            out.append(got)
+    return out
+
+
 def _location_infos(title: str, cfg: Settings, n: int = 1) -> list[dict]:
     """This place, but not the same shot as the last video that used it."""
+    if title in VERIFIED_PLACE_FILES:                    # a place whose article cannot be trusted to lead with its building
+        return _verified_place_infos(VERIFIED_PLACE_FILES[title], cfg, n)
     info = _resolve(title, person=False)
     if not info:
         return []
