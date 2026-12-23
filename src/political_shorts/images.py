@@ -42,7 +42,9 @@ MIN_W, MIN_H = 340, 340
 MAX_BYTES = 14_000_000
 
 PRESIDENT_NAME = "이재명"          # sitting president — bio page is a standard article
-MAX_IMAGES = 20                    # hard ceiling: beyond this the download time stops being worth it
+PRESIDENT_SINCE = (2025, 6)        # inaugurated June 2025: a photo of him from before is a different role
+                                  # (a masked provincial governor under a cabinet meeting, 2026-12-01)
+MAX_IMAGES = 20                   # hard ceiling: beyond this the download time stops being worth it
 PHOTOS_PER_PERSON = 3              # different shots of the SAME person in one video — with one, the subject's
                                   # single face had to carry the whole story (user, 2026-10-06)
 PLACE_CACHE_VER = "v8"
@@ -216,9 +218,16 @@ def _commons_info(filename: str) -> dict | None:
             "license": (meta.get("LicenseShortName") or {}).get("value", "") or "CC",
             "source_url": info.get("descriptionurl", ""),
             "width": info.get("width", 0), "height": info.get("height", 0),
+            "taken": (meta.get("DateTimeOriginal") or {}).get("value", ""),
         }
     except Exception:
         return None
+
+
+def _taken(info: dict) -> tuple[int, int] | None:
+    """(year, month) the picture was taken, from Commons' own metadata — the file NAME often carries no date."""
+    m = re.search(r"(?<!\d)((?:19|20)\d{2})-(\d{2})", str(info.get("taken") or ""))
+    return (int(m.group(1)), int(m.group(2))) if m else None
 
 
 def _resolve(title: str, person: bool) -> dict | None:
@@ -327,22 +336,69 @@ def _portrait_infos(name: str, cfg: Settings, n: int = 1) -> list[dict]:
     files = list(dict.fromkeys(f for f in files if f))
     if len(files) < 2:
         return [info]
+    # QUALITY first, then rotation. Rotating over the whole pool by "used lately?" alone walked into its long
+    # tail as soon as the good solo shots had run (a masked 2021 governor, a 1976 snapshot, a group photo as the
+    # only face of a 김민석 story: published 2026-11-30/12-01). So: good photos (tier 0-1) by least recently
+    # used, then group/event shots, and the wrong era/role only when fewer than two better ones exist at all.
+    tokens = people.photo_tokens(cfg, str(info.get("article") or name), name)
+    since = PRESIDENT_SINCE if name == PRESIDENT_NAME else None
+    ranked = people.tiered(files, tokens, since)
+    good = [p for p in ranked if p[1] < 3]
+    pool = good if len(good) >= 2 else ranked
     # the memory stores the pretty file title (that is what an asset carries), so compare on the same string
-    seen = asset_memory.recent(cfg)
+    used_at = asset_memory._load(cfg)
+
+    def order(p: tuple[str, int]) -> tuple[int, float]:
+        f, tier = p
+        return (0 if tier <= 1 else 1 if tier == 2 else 2, used_at.get(_pretty_file(f), 0.0))
+
     out: list[dict] = []
-    for candidate in sorted(files, key=lambda f: _pretty_file(f) in seen):
+    skipped: list[str] = []
+    for candidate, _tier in sorted(pool, key=order):      # stable: ties keep the ranking order
         if len(out) >= max(1, n):
             break
         if candidate == lead_file:
             out.append(info)                             # the article's own lead image, already resolved
             continue
-        got = _commons_info(candidate)
-        if got and got.get("url") and (got.get("width") or 0) >= 300 \
-                and got["url"] not in {o.get("url") for o in out}:
-            got["title"] = _pretty_file(candidate)
-            got["file"] = candidate
-            out.append(got)
-    return out or [info]
+        got = _commons_info_retry(candidate)
+        if not got or not got.get("url"):
+            skipped.append(f"lookup failed: {candidate}")
+            continue
+        # the SAME floor `_download` applies: a photo of 337x464 passed a 300px check here and was then thrown
+        # away at download, so a person with 21 photos came out of the pipeline with ONE (김민석, 2026-12-01)
+        if (got.get("width") or 0) < MIN_W or (got.get("height") or 0) < MIN_H:
+            skipped.append(f"too small ({got.get('width')}x{got.get('height')}): {candidate}")
+            continue
+        if got["url"] in {o.get("url") for o in out}:
+            continue
+        taken = _taken(got)
+        if taken and (taken[0] < 2000 or taken[0] <= time.gmtime().tm_year - people.OLD_AFTER_YEARS
+                      or (since and taken < since)):
+            skipped.append(f"taken {taken[0]}-{taken[1]:02d}: {candidate}")     # the date the NAME did not carry
+            continue
+        got["title"] = _pretty_file(candidate)
+        got["file"] = candidate
+        out.append(got)
+    out = out or [info]
+    # said out loud so a video showing one face ten times can be explained from its log (CI once returned a
+    # single photo for a person with 21 — and nothing recorded why)
+    log.info("faces for %s: %d of %d [%s]%s", name, len(out), len(files),
+             " | ".join(str(o.get("title") or o.get("file") or "?")[:40] for o in out),
+             f" — skipped {len(skipped)}: {'; '.join(skipped[:4])}" if skipped else "")
+    return out
+
+
+_RETRY_PAUSE = 0.7
+
+
+def _commons_info_retry(filename: str) -> dict | None:
+    """One more try after a short pause: from a shared CI address Commons now and then answers a lookup with an
+    error page, and a photo lost that way left the person with a single shot."""
+    got = _commons_info(filename)
+    if got is None:
+        time.sleep(_RETRY_PAUSE)
+        got = _commons_info(filename)
+    return got
 
 
 def _rotating_portrait(name: str, cfg: Settings) -> dict | None:
@@ -566,6 +622,7 @@ def collect_images(
                 continue
             a = _make_asset(info, name, "portrait", cache_dir)
             if not a:
+                log.info("portrait of %s dropped at download: %s", name, str(info.get("title") or "?")[:60])
                 continue
             # the president counts as the lead face whenever want_pres
             # fired, even on stories where `subject` itself stayed ""

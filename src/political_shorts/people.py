@@ -36,7 +36,9 @@ SOUTH_KOREA = "Q884"
 PUBLIC_LIFE = {"Q82955", "Q16533", "Q212238", "Q600751", "Q40348", "Q193391", "Q1930187", "Q43845"}
 CACHE = "people_cache.json"
 CACHE_DAYS = 30.0
-CACHE_VER = "v3"              # bumped when the collection widens, so a cached short list isn't the answer
+CACHE_VER = "v4"              # bumped when the collection changes, so a cached older list isn't the answer
+                              # (v4: the list now carries the person's name spellings, which the quality
+                              #  ranking needs to tell "a photo of him" from "a photo he is somewhere in")
 MAX_PER_PERSON = 150          # a month of videos can only use so many; past this the list is just bytes
 SUBCATS = 12                  # per-year subcategories to walk ("… in 2025", "… in 2026")
 SUBCAT_DEPTH = 2              # 'X by year' is only a container: its children hold the files
@@ -106,7 +108,11 @@ def _ask_wikidata(name: str, session: Any) -> dict[str, Any]:
 COMMONS = "https://commons.wikimedia.org/w/api.php"
 # files in a person's category that are not a picture OF them
 _NOT_A_PHOTO = ("signature", "서명", "성적표", "합격", "logo", "로고", "map", "지도", "seal", "coat of arms",
-                "flag", "국기", "emblem", "문서", "document", "certificate", "chart", "graph", "poster")
+                "flag", "국기", "emblem", "문서", "document", "certificate", "chart", "graph", "poster",
+                # a painted or drawn likeness is not a photo of him — an 18th-century judge's oil portrait
+                # (John Jay, Gilbert Stuart) once stood in as a face on a published 2026 story
+                "painting", "oil on", "engraving", "lithograph", "drawing", "sketch", "caricature", "cartoon",
+                "gilbert stuart", "그림", "초상화", "만화")
 
 
 def _entity_of_article(title: str, session: Any) -> str:
@@ -238,7 +244,7 @@ def _article_images(title: str, tokens: list[list[str]] | None, session: Any, li
 
 # a file name that reads like a meeting or a summit is usually two or more people in frame; those are kept,
 # but they go behind the ones that are plainly this person
-_GROUP_SHOT = ("meets", "meeting", "with ", " and ", "summit", "회담", "접견", "면담", "정상", "ceremony",
+_GROUP_SHOT = ("meets", "meeting", "with ", " and ", " & ", "summit", "회담", "접견", "면담", "정상", "ceremony",
                "attends", "visit", "session", "cabinet",
                # Commons file names are in whatever language the uploader used
                "首脳会談", "会談", "首相", "大統領", "共同", "오찬", "만찬", "환담", "악수")
@@ -253,6 +259,88 @@ def _solo_first(files: list[str]) -> list[str]:
             return 0
         return 2 if any(w in low for w in _GROUP_SHOT) else 1
     return sorted(files, key=rank)
+
+
+# --- how GOOD a photo is as the face of a story ------------------------------------------------------------
+# Widening the pool to 150 photos made the president look worse, not better: the good solo shots were all "used
+# in the last 12 days", so the rotation walked on into the long tail — a masked 2021 provincial governor under
+# a 2026 cabinet meeting, a 1976 snapshot, a prime minister's group photo with the man we were talking about
+# standing somewhere in the back row (live audit of the published videos, 2026-12-02). A wide pool only helps
+# if what is rotated through it is first sorted by quality.
+#   0  a portrait of this person, named as such        3  last resort: wrong era or wrong role
+#   1  named, plainly him alone                        (only used when fewer than two better exist)
+#   2  group / meeting / event, or the name is not in the file's own name
+_ROLE_ERA = ("governor", "gyeonggi", "mayor", "seongnam", "candidate", "후보", "시장", "지사", "성남", "경기도",
+             "mask", "마스크", "covid", "코로나")
+OLD_AFTER_YEARS = 6                   # a photo this old shows a different person from today's story
+_DATES = (
+    re.compile(r"(?<!\d)(20\d{2})(0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?!\d)"),         # 20251101
+    re.compile(r"(?<!\d)(\d{2})(0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?!\d)"),           # 201013 (yymmdd)
+    re.compile(r"(?<!\d)(?:0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[0-2])\.(20\d{2})(?!\d)"),    # 27.07.2026
+    re.compile(r"(?<!\d)(20\d{2})[.\-_ ](0?[1-9]|1[0-2])(?!\d)"),                        # (2024.7)
+    re.compile(r"(?<!\d)(19\d{2}|20\d{2})(?!\d)"),                                         # 1976, 2021
+)
+
+
+def photo_date(filename: str) -> tuple[int, int] | None:
+    """(year, month) a file's own name says it was taken — month 0 when only a year is given — or None."""
+    low = str(filename or "")
+    m = _DATES[0].search(low)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    m = _DATES[1].search(low)
+    if m:
+        return 2000 + int(m.group(1)), int(m.group(2))
+    m = _DATES[2].search(low)
+    if m:
+        return int(m.group(2)), int(m.group(1))
+    m = _DATES[3].search(low)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    m = _DATES[4].search(low)
+    if m:
+        return int(m.group(1)), 0
+    return None
+
+
+def tier_of(filename: str, tokens: list[list[str]], since: tuple[int, int] | None = None,
+            now_year: int | None = None) -> int:
+    """0 (best) … 3 (last resort) — see the block comment above. `since` is when the role the story talks about
+    began: the sitting president's pre-inauguration photos (governor, candidate, masked) are the wrong man for
+    a 2026 cabinet meeting."""
+    low = str(filename or "").lower()
+    now_year = now_year or time.gmtime().tm_year
+    if since and any(w in low for w in _ROLE_ERA):
+        return 3
+    when = photo_date(low)
+    if when:
+        year, month = when
+        if year < 2000 or year <= now_year - OLD_AFTER_YEARS:
+            return 3
+        if since and (year, month or 12) < since:
+            return 3
+    group = any(w in low for w in _GROUP_SHOT)
+    named = _mentions(low, tokens)
+    if named and not group:
+        return 0 if any(w in low for w in _SOLO) else 1
+    return 2
+
+
+def tiered(files: list[str], tokens: list[list[str]], since: tuple[int, int] | None = None,
+           now_year: int | None = None) -> list[tuple[str, int]]:
+    """(file, tier) best tier first; inside a tier the original order is kept."""
+    pairs = [(f, tier_of(f, tokens, since, now_year)) for f in files]
+    return sorted(pairs, key=lambda p: p[1])
+
+
+def photo_tokens(cfg: Any, article_title: str, name: str) -> list[list[str]]:
+    """The spellings of this person's name that his Commons files use, as collected by `photo_files` (cached
+    with the list). Without them only the Korean name is known, and an English file name reads as 'not him'."""
+    hit = _load(cfg).get(f"photos::{CACHE_VER}::{article_title or name}")
+    toks = hit.get("tokens") if isinstance(hit, dict) else None
+    if toks:
+        return [list(t) for t in toks]
+    return _name_tokens([name]) if name else []
 
 
 def is_person(article_title: str, cfg: Any, session: Any = None) -> bool:
@@ -360,8 +448,9 @@ def photo_files(name: str, cfg: Any, article_title: str = "", session: Any = Non
         log.debug("photo list failed for %s: %s", name, exc)
         return files
     files = list(dict.fromkeys(norm_file(f) for f in files if f))
-    files = _solo_first(files)[:MAX_PER_PERSON]
-    cache[key] = {"ts": time.time(), "files": files}
+    # best first BEFORE the cap, so the cap throws away the long tail of group shots, not the portraits
+    files = [f for f, _t in tiered(files, tokens)][:MAX_PER_PERSON]
+    cache[key] = {"ts": time.time(), "files": files, "tokens": tokens}
     _save(cfg, cache)
     log.info("portraits available for %s: %d", article_title or name, len(files))
     return files

@@ -34,6 +34,7 @@ def _no_network_photo_lookups(monkeypatch):
     monkeypatch.setattr(images, "_place_files", lambda title, cfg: [])
     monkeypatch.setattr(people, "is_person", lambda *a, **k: True)
     monkeypatch.setattr(people, "photo_files", lambda *a, **k: [])
+    monkeypatch.setattr(images, "_RETRY_PAUSE", 0.0)        # the one-more-try pause is for real Commons only
 
 
 @pytest.fixture(autouse=True)

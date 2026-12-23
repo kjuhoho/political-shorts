@@ -645,6 +645,9 @@ def _segment_bg(image_path: str | None, frame_kind: str, idx: int,
     return _stylized_backdrop(frame_kind, idx, w, h, tmp), False
 
 
+PER_PHOTO_MAX = 3          # cards one portrait may fill in a single video (while other media exists)
+
+
 def _assign_images(
     segments: list[dict], images: list[dict], topic: str = ""
 ) -> list[str | None]:
@@ -747,7 +750,12 @@ def _assign_images(
     # landing on 11 cards out of 12 and the video was one still photo end to end (user, 2026-10-06). Half the
     # cards at most while there is other media to show; with nothing else collected, a face still beats a
     # drawn backdrop.
-    lead_cap = max(2, round(len(segments) * 0.5))
+    # …and ONE photo never carries more than PER_PHOTO_MAX cards: with a single collected photo of him (a person
+    # the wiki has one picture of, or the only good one left) a 19-card video showed the same group photo on 10
+    # of them (published 2026-12-01). The other cards take the story's context media — filler, but not a still
+    # held ten times. Three, not two: the face stays the video's most frequent image (a 6-card story on one
+    # person still shows him on half of them). Floor of 2 so a lone photo can still open and close a video.
+    lead_cap = max(2, min(round(len(segments) * 0.5), PER_PHOTO_MAX * max(1, len(lead_paths))))
     lead_set = set(lead_paths)
     lead_used = sum(1 for p in picks if p and p in lead_set)
     li = 0
