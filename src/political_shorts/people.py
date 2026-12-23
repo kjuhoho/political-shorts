@@ -367,7 +367,17 @@ def is_person(article_title: str, cfg: Any, session: Any = None) -> bool:
             return True
         claims = ((r.json().get("entities") or {}).get(qid) or {}).get("claims", {})
         if not claims.get("P31"):
-            return True
+            # A kind of thing ("subclass of", P279) is a concept, never a person: the concept item of a supreme
+            # court has no "instance of" at all, so the fail-open line below let '대법원' through as somebody
+            # and its portrait step then returned a Mississippi justice and the US court building (2026-12-23).
+            # Only a POSITIVE "this is a class" is acted on; an item with neither claim is still unknown.
+            if not claims.get("P279"):
+                return True
+            human = False
+            cache[key] = {"ts": time.time(), "human": human}
+            _save(cfg, cache)
+            log.info("article %s is a concept, not a person — no face from it", article_title)
+            return human
         human = HUMAN in _ids(claims, "P31")
     except Exception as exc:
         log.debug("human check failed for %s: %s", article_title, exc)

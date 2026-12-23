@@ -8,6 +8,7 @@ import dataclasses
 
 from political_shorts import asset_memory, images
 from political_shorts.config import settings
+from political_shorts.people import is_person as REAL_IS_PERSON   # conftest stubs people.is_person per test
 
 BARE = {"대법원", "헌법재판소", "법원", "헌재", "최고 법원"}
 
@@ -112,3 +113,60 @@ def test_a_court_story_gets_the_korean_courts_in_its_picture_list(monkeypatch, t
     assert not (set(queries) & BARE)
     court = next(a for a in assets if a.query == "대한민국 대법원")
     assert court.title == "Supreme Court of Korea (2020)"
+
+
+# ---- a court is never "a person" ----------------------------------------------------------------------------
+# Found by running the real collector on '대법관 후보 제청 둘러싼 대법원 대통령실 공방': '대법원' sits before the role
+# word '대통령(실)', so it was taken for somebody's name; Wikidata's concept item of a supreme court has no
+# "instance of", so the fail-open check let it through, and the portrait step returned the US Supreme Court
+# building, a Bangladesh court and a Mississippi justice's face as "portraits" of a Korean court story.
+
+def test_an_institution_next_to_a_role_word_is_not_a_name():
+    from political_shorts.hook import candidate_people
+    assert "대법원" not in candidate_people("대법관 후보 제청 둘러싼 대법원 대통령실 공방")
+    assert "헌법재판소" not in candidate_people("헌법재판소 재판관 임명 두고 여야 충돌")
+    assert candidate_people("강훈식 비서실장 사의 표명") == ["강훈식"]          # real names still come through
+
+
+class _Reply:
+    def __init__(self, payload):
+        self.status_code, self._p = 200, payload
+
+    def json(self):
+        return self._p
+
+
+def _wikidata_session(claims):
+    class S:
+        def get(self, url, params=None, timeout=0):
+            if "wikipedia.org" in url:
+                return _Reply({"query": {"pages": {"1": {"pageprops": {"wikibase_item": "Q1"}}}}})
+            return _Reply({"entities": {"Q1": {"claims": claims}}})
+    return S()
+
+
+def _claim(qid):
+    return [{"mainsnak": {"datavalue": {"value": {"id": qid}}}}]
+
+
+def test_a_concept_item_with_only_subclass_of_is_not_a_person(tmp_path):
+    cfg = _cfg(tmp_path)
+    assert REAL_IS_PERSON("최고 법원", cfg, _wikidata_session({"P279": _claim("Q41487")})) is False
+
+
+def test_the_other_wikidata_answers_are_unchanged(tmp_path):
+    cfg = _cfg(tmp_path)
+    assert REAL_IS_PERSON("가", cfg, _wikidata_session({"P31": _claim("Q5")})) is True            # a human
+    assert REAL_IS_PERSON("나", cfg, _wikidata_session({"P31": _claim("Q6256")})) is False        # a country
+    assert REAL_IS_PERSON("다", cfg, _wikidata_session({})) is True                               # unknown: fail open
+
+
+def test_a_court_headline_asks_for_no_portrait_of_the_court(monkeypatch, tmp_path):
+    from political_shorts.hook import Frame, detect_entities
+    _fake_commons(monkeypatch, strict=False)
+    asked = []
+    monkeypatch.setattr(images, "_portrait_infos", lambda name, cfg, n=1: asked.append(name) or [])
+    cfg = dataclasses.replace(settings, data_dir=tmp_path, image_cache_dir=str(tmp_path / "img"))
+    headline = "대법관 후보 제청 둘러싼 대법원 대통령실 공방"
+    images.collect_images(detect_entities(headline), Frame("clash"), headline, cfg, want=4)
+    assert not (set(asked) & BARE)

@@ -93,8 +93,8 @@ def candidate_people(*texts: str) -> list[str]:
     for rx in (_PERSON_BEFORE_ROLE, _PERSON_AFTER_ROLE):
         for m in rx.finditer(text):
             name = m.group(1)
-            if name in _NOT_NAMES or _ROLE_ONLY.match(name):
-                continue
+            if name in _NOT_NAMES or name in INSTITUTIONS or _ROLE_ONLY.match(name):
+                continue            # '대법원 대통령실 공방': the court sits next to a role word and is not a person
             found.append((m.start(1), name))
     out: list[str] = []
     for _, name in sorted(found):
