@@ -69,7 +69,7 @@ _NOT_NEUTRAL = ("protest", "rally", "demonstration", "집회", "시위", "촛불
                 "대변인", "총장", "방문", "참석", "회의", "연설", "격려",
                 # live audit of three built videos, 2026-12-23: the same kind of file in Korean — a fire
                 # department's smoke-vehicle demo, a fan-sign, an award night, the peace statue
-                "시연", "공연", "팬사인회", "팬미팅", "시상식", "출정식", "취임", "소녀상")
+                "시연", "공연", "사인회", "싸인회", "팬미팅", "시상식", "출정식", "취임", "소녀상", "사건")
 # ...and in ENGLISH, which the Korean words above cannot see. Commons names half its files in English, and a
 # card about one politician showed "Shigeru Ishiba greeting Lee Jae-Myung", "President Trump addresses the South
 # Korean National Assembly" and an Indian minister's wreath-laying (all 2026-12-23). Whole words only, so
@@ -78,7 +78,8 @@ _NOT_NEUTRAL_EN = re.compile(
     r"\b(?:president|prime minister|minister(?!'s)|governor|mayor|speaker|secretary|ambassador|delegation|"
     r"visit|visits|visited|"
     r"greeting|greets|addresses|speech|wreath|summit|talks|handshake|interview|fan ?sign|fan ?meeting|"
-    r"finals|worlds|anniversary|celebration|performance|inauguration|vs\.?)\b", re.IGNORECASE)
+    r"finals|worlds|anniversary|celebration|performance|inauguration|incident|conference|seminar|forum|expo|"
+    r"exhibition|showcase|awards?|business review|vs\.?)\b|\bces 20\d\d", re.IGNORECASE)
 # a year in the 1800s/1900s — but as a whole number or the head of a YYYYMMDD date: "20190608" holds "1906" and was
 # thrown out as a 1906 photo
 _OLD_YEAR = re.compile(r"(?<!\d)1[89]\d\d(?:\d{4})?(?!\d)")
@@ -537,11 +538,19 @@ def _location_infos(title: str, cfg: Settings, n: int = 1) -> list[dict]:
         return []
     from . import people
     lead = people.norm_file(info.get("file") or "")
+    # the article's OWN picture is not exempt from "neutral filler": the stadium's is an AFC Champions League
+    # final, a square's is the rally — it opened two of two built videos on 2026-12-23 (a gallery photo with
+    # the same name was already kept out). Such a place falls back to its neutral gallery shots, or to nothing.
+    rejected = bool(lead) and not neutral_shots([lead], title)
+    if rejected:
+        lead = ""
     seen = asset_memory.recent(cfg)
     if n <= 1 and lead and _pretty_file(lead) not in seen:
         return [info]            # its usual shot has not run lately — no reason to go looking for another
     files = list(dict.fromkeys([f for f in [lead] + _place_files(title, cfg) if f]))
-    if len(files) < 2:
+    if not files:
+        return [] if rejected else [info]
+    if not rejected and len(files) < 2:
         return [info]
     out: list[dict] = []
     for candidate in sorted(files, key=lambda f: _pretty_file(f) in seen):
@@ -556,7 +565,7 @@ def _location_infos(title: str, cfg: Settings, n: int = 1) -> list[dict]:
             got["title"] = _pretty_file(candidate)
             got["file"] = candidate
             out.append(got)
-    return out or [info]
+    return out or ([] if rejected else [info])
 
 
 def collect_images(

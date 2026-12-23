@@ -5,9 +5,12 @@ location cards carried "Shigeru Ishiba greeting Lee Jae-Myung", "President Trump
 Assembly", an Indian minister's wreath-laying, a firefighter with a microphone, a K-pop fan-sign. They came from the
 Commons gallery of a place (images._place_files); neutral_shots had Korean role words but could not see English ones.
 Every file name below was in a real picture list."""
+import dataclasses
+
 import pytest
 
 from political_shorts import images
+from political_shorts.config import settings
 
 # (file name as Commons lists it, place it was filed under)
 PEOPLE_OR_EVENTS = [
@@ -24,6 +27,11 @@ PEOPLE_OR_EVENTS = [
     "Seoul vs. Jeonbuk.jpg",
     "광주 평화의 소녀상.jpg",
     "Megawati Sukarnoputri visit to Cheongwadae 2017 (12).jpg",
+    # the second dry run, same day
+    "190322 에픽하이 코엑스 스타필드 팬싸인회 1.jpg",
+    "180826 베리굿 롯데몰 김포공항점 팬싸인회 조현.jpg",
+    "8.10 광주대단지 사건 01.jpg",
+    "CES 2024 Business Review & Insights in Gangnam, Seoul - KOCCA (01).jpg",
 ]
 
 PLACES = [
@@ -75,3 +83,33 @@ def test_the_national_assembly_in_korean_is_not_a_meeting():
     """국[회의]사당 contains the word 회의 (meeting), so every Korean-named Assembly photo was dropped."""
     assert images.neutral_shots(["국회의사당 전경 2020.jpg"]) == ["국회의사당 전경 2020.jpg"]
     assert images.neutral_shots(["국회의사당 앞 집회.jpg", "국회 본회의 회의 장면.jpg"]) == []
+
+
+# ---- the article's own lead picture is held to the same test --------------------------------------------------------
+
+def _stadium(monkeypatch, tmp_path, gallery):
+    """A place whose article leads with an event photo (서울월드컵경기장 leads with an AFC Champions League final)."""
+    lead = {"url": "https://commons/afc.jpg", "width": 1600, "height": 1000, "title": "AFC Champions League Final 1st leg",
+            "file": "AFC_Champions_League_Final_1st_leg.jpg", "article": "서울월드컵경기장"}
+    monkeypatch.setattr(images, "_resolve", lambda name, person=False: lead)
+    monkeypatch.setattr(images, "_place_files", lambda title, cfg: list(gallery))
+    monkeypatch.setattr(images, "_commons_info", lambda f: {"url": f"https://commons/{f}", "width": 1600, "height": 1000,
+                                                            "author": "a", "license": "CC BY 4.0", "source_url": "x"})
+    return dataclasses.replace(settings, data_dir=tmp_path), lead
+
+
+def test_a_places_event_photo_lead_is_not_used_when_a_neutral_shot_exists(monkeypatch, tmp_path):
+    cfg, _lead = _stadium(monkeypatch, tmp_path, ["Seoul World Cup Stadium exterior.jpg"])
+    got = images._location_infos("서울월드컵경기장", cfg, 1)
+    assert [g["file"] for g in got] == ["Seoul World Cup Stadium exterior.jpg"]
+
+
+def test_a_place_with_only_an_event_photo_gives_no_picture_rather_than_the_event(monkeypatch, tmp_path):
+    cfg, _lead = _stadium(monkeypatch, tmp_path, [])
+    assert images._location_infos("서울월드컵경기장", cfg, 1) == []
+
+
+def test_a_neutral_lead_is_still_used_as_before(monkeypatch, tmp_path):
+    cfg, lead = _stadium(monkeypatch, tmp_path, [])
+    lead.update(file="Sangam_Stadium_exterior.jpg", title="Sangam Stadium exterior")
+    assert images._location_infos("서울월드컵경기장", cfg, 1) == [lead]
