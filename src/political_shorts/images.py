@@ -47,7 +47,7 @@ PRESIDENT_SINCE = (2025, 6)        # inaugurated June 2025: a photo of him from 
 MAX_IMAGES = 20                   # hard ceiling: beyond this the download time stops being worth it
 PHOTOS_PER_PERSON = 3              # different shots of the SAME person in one video — with one, the subject's
                                   # single face had to carry the whole story (user, 2026-10-06)
-PLACE_CACHE_VER = "v8"
+PLACE_CACHE_VER = "v9"             # v9: English role/event words and fan-cams filtered (2026-12-23)
 PLACE_SHOTS = 12                   # pictures kept per place: past this an article's gallery is mostly noise
 # A place's article also carries pictures that are not neutral filler for an unrelated story: a square's
 # article illustrates the rally that happened there. Those stay out.
@@ -66,7 +66,24 @@ _NOT_NEUTRAL = ("protest", "rally", "demonstration", "집회", "시위", "촛불
                 # (hook.candidate_people cannot judge a file name: it reads '경기도' and '남대문' as people.)
                 # '시장' is deliberately absent - it is also every market in the pool.
                 "지사", "장관", "의원", "대통령", "총리", "청장", "위원장", "군수", "후보", "비서실장",
-                "대변인", "총장", "방문", "참석", "회의", "연설", "격려")
+                "대변인", "총장", "방문", "참석", "회의", "연설", "격려",
+                # live audit of three built videos, 2026-12-23: the same kind of file in Korean — a fire
+                # department's smoke-vehicle demo, a fan-sign, an award night, the peace statue
+                "시연", "공연", "팬사인회", "팬미팅", "시상식", "출정식", "취임", "소녀상")
+# ...and in ENGLISH, which the Korean words above cannot see. Commons names half its files in English, and a
+# card about one politician showed "Shigeru Ishiba greeting Lee Jae-Myung", "President Trump addresses the South
+# Korean National Assembly" and an Indian minister's wreath-laying (all 2026-12-23). Whole words only, so
+# "Presidential Office" and "Ministry of Oceans and Fisheries" are still the buildings they are.
+_NOT_NEUTRAL_EN = re.compile(
+    r"\b(?:president|prime minister|minister(?!'s)|governor|mayor|speaker|secretary|ambassador|delegation|"
+    r"visit|visits|visited|"
+    r"greeting|greets|addresses|speech|wreath|summit|talks|handshake|interview|fan ?sign|fan ?meeting|"
+    r"finals|worlds|anniversary|celebration|performance|inauguration|vs\.?)\b", re.IGNORECASE)
+# a year in the 1800s/1900s — but as a whole number or the head of a YYYYMMDD date: "20190608" holds "1906" and was
+# thrown out as a 1906 photo
+_OLD_YEAR = re.compile(r"(?<!\d)1[89]\d\d(?:\d{4})?(?!\d)")
+# a fan-cam is named "YYMMDD <event> (<stage name>)": a six-digit date up front, a person in brackets at the end
+_FANCAM = re.compile(r"^\d{6} .*\([가-힣\u3040-\u30ff\u4e00-\u9fff]{2,6}\)(?:\.\w+)?$")
 MAX_PORTRAITS = 8                  # people faces per video (user wants portraits to
                                   # dominate; locations are only filler / safe
                                   # backdrops for cards about no one in particular)
@@ -449,7 +466,9 @@ def neutral_shots(files: list[str], title: str = "") -> list[str]:
     from .hook import POLITICIANS
     known = set(POLITICIANS) | {PRESIDENT_NAME}
     out = [f for f in dict.fromkeys(f for f in files if f)
-           if not any(w in f.lower() for w in _NOT_NEUTRAL) and not re.search(r"1[89]\d\d", f)
+           if not any(w in f.lower().replace("국회의사당", "") for w in _NOT_NEUTRAL)     # 국[회의]사당 is not a 회의
+           and not _OLD_YEAR.search(f)
+           and not _NOT_NEUTRAL_EN.search(f) and not _FANCAM.match(f)
            and not any(who in f for who in known)]
     core = _PLACE_TAIL.sub("", str(title or "")).strip()
     if len(core) >= 2:
